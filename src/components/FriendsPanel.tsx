@@ -33,6 +33,16 @@ function about(r: Ride, mine: ReturnType<typeof path>) {
   return { change, eta: Math.max(0, Math.round(total - mins(r.started_at))), cross: hops.some((h) => used.has(h.from) || used.has(h.to)) };
 }
 
+function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: string; placeholder: string; action: string; submit: (v: string) => PromiseLike<boolean | void> | void; pattern?: string; max?: number }) {
+  const [value, setValue] = useState('');
+  return (
+    <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await submit(value.trim())) setValue(''); }}>
+      <input id={id} name={id} autoComplete="off" aria-label={placeholder} className="field min-w-0 flex-1" required maxLength={max} pattern={pattern} placeholder={placeholder} value={value} onChange={(e) => setValue(e.target.value)} />
+      <button className="rounded-full border border-current/25 px-3">{action}</button>
+    </form>
+  );
+}
+
 export default function FriendsPanel({ from = '', to = '' }) {
   const [shown, setShown] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -46,7 +56,6 @@ export default function FriendsPanel({ from = '', to = '' }) {
   const [length, setLength] = useState(60);
   const [msg, setMsg] = useState('');
   const [tab, setTab] = useState<'Live' | 'Friends'>('Live');
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(false);
   useEffect(() => {
@@ -95,17 +104,9 @@ export default function FriendsPanel({ from = '', to = '' }) {
   const chip = (on: boolean) => `rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`;
   const card = 'space-y-2 rounded-xl border border-current/15 p-2';
 
-  // One inline input serves the handle, display name, friend search and ride note.
-  const entry = (placeholder: string, action: string, submit: (v: string) => Promise<boolean> | void, pattern?: string) => (
-    <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await submit(text.trim())) setText(''); }}>
-      <input className="field min-w-0 flex-1" required maxLength={30} pattern={pattern} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className={chip(false)} disabled={busy}>{action}</button>
-    </form>
-  );
-
-  if (!shown) return <button className="panel absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm backdrop-blur" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
+  if (!shown) return <button className="panel absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
-    <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex max-h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm backdrop-blur md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:max-h-[calc(100dvh-5rem)] md:w-80">
+    <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex max-h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:max-h-[calc(100dvh-5rem)] md:w-80">
       <header data-drag className="flex items-center gap-2">
         <b className="flex-1">Friends &amp; Live Share</b>
         <span title={online ? 'Live' : 'Reconnecting'} className={`size-2 rounded-full ${online ? 'bg-green-500' : 'bg-amber-500'}`} />
@@ -115,16 +116,16 @@ export default function FriendsPanel({ from = '', to = '' }) {
       <div className="min-h-0 space-y-2 overflow-y-auto">
       {!db ? <p>Friends isn’t configured yet. Add the Supabase variables from .env.example.</p>
       : !me ? <button className="field" onClick={() => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/friends` } })}>Sign in with Google</button>
-      : !profile ? entry('Choose a handle (a-z, 0-9, _)', 'Save', (h) => run(db.from('profiles').insert({ id: me, handle: h })), '[a-z0-9_]{3,20}')
+      : !profile ? <Entry id="mc-handle" placeholder="Choose a handle (a-z, 0-9, _)" action="Save" pattern="[a-z0-9_]{3,20}" submit={(h) => run(db.from('profiles').insert({ id: me, handle: h }))} />
       : <>
-        <div className="flex gap-1">{(['Live', 'Friends'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`flex-1 ${chip(tab === t)}`} onClick={() => { setTab(t); setText(''); setMsg(''); }}>{t}</button>)}</div>
+        <div className="flex gap-1">{(['Live', 'Friends'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`flex-1 ${chip(tab === t)}`} onClick={() => { setTab(t); setMsg(''); }}>{t}</button>)}</div>
         {tab === 'Live' ? <>
           <div className={card}>
             {mine ? <>
               <b>{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b>
               <div className="flex gap-1"><button disabled={busy} className={chip(mine.paused)} onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button><button disabled={busy} className={chip(false)} onClick={() => run(db.from('rides').delete().eq('user_id', me))}>Stop</button></div>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Pink Line side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t, updated_at: stamp() })}>{t}</button>)}</div>
-              {entry('Note or fare split', 'Post', (v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v, updated_at: stamp() }))}
+              <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v, updated_at: stamp() })} />
               <StationPicker single label="I’m near" stations={live} selected={mine.last_station ? [mine.last_station] : []} onPick={(id) => { if (!tooSoon()) patch({ last_station: id, updated_at: stamp() }); }} />
             </> : <>
               <b>Share my ride (off)</b>
@@ -132,7 +133,12 @@ export default function FriendsPanel({ from = '', to = '' }) {
               <StationPicker single label="To" stations={live} selected={dest ? [dest] : []} onPick={setDest} />
               <button className="underline" disabled={!from || !to} onClick={() => { setOrigin(from); setDest(to); }}>Use active route</button>
               <div className="flex gap-1">{[30, 60, 120, 240].map((m) => <button key={m} className={chip(length === m)} onClick={() => setLength(m)}>{m < 60 ? '30m' : `${m / 60}h`}</button>)}</div>
-              <div className="flex flex-wrap gap-1">{friends.map((id) => <button key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}>{who(id)}</button>)}{friends.length > 1 && <button className="underline" onClick={() => setViewers(friends.slice(0, 10))}>Select circle</button>}</div>
+              <fieldset className="space-y-1">
+                <legend>Share with ({viewers.length}/10)</legend>
+                {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
+                <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><b className="mr-1">{who(id).slice(0, 1).toUpperCase()}</b>{who(id)}</button>)}</div>
+                <div className="flex gap-3"><button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>Select circle</button><button type="button" className="underline" onClick={() => setViewers([])}>Clear</button></div>
+              </fieldset>
               <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, paused: false, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
             </>}
           </div>
@@ -146,7 +152,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
               <p className="opacity-60">{r.note} · ends in {Math.max(0, -mins(r.expires_at))}m</p>
             </div>); })}
         </> : <>
-          {entry('Friend’s handle', 'Add', async (h) => { const p = people.find((x) => x.handle === h); if (!p) { setMsg('No such handle'); return false; } return run(db.from('friendships').insert({ b: p.id })); })}
+          <Entry id="mc-friend" placeholder="Friend’s handle" action="Add" submit={async (h) => { const p = people.find((x) => x.handle === h); if (!p) { setMsg('No such handle'); return false; } return run(db.from('friendships').insert({ b: p.id })); }} />
           {!links.length && <p className="opacity-60">Add a friend by their handle.</p>}
           {links.map((l) => { const o = l.a === me ? l.b : l.a, pair = { a: l.a, b: l.b }, remove = () => run(db.from('friendships').delete().match(pair)); return (
             <div key={o} className="flex items-center gap-2">
@@ -155,9 +161,16 @@ export default function FriendsPanel({ from = '', to = '' }) {
               <details className="relative"><summary className="cursor-pointer list-none px-2">⋯</summary><div className="flex gap-1"><button className={chip(false)} onClick={remove}>Remove</button><button className={chip(false)} onClick={async () => { if (await run(db.from('blocks').insert({ blocked: o }))) remove(); }}>Block</button></div></details>
             </div>); })}
           {blocked.length > 0 && <details><summary className="cursor-pointer">Blocked ({blocked.length})</summary>{blocked.map((id) => <div key={id} className="flex justify-between py-1"><span>{who(id)}</span><button className="underline" onClick={() => run(db.from('blocks').delete().eq('blocked', id))}>Unblock</button></div>)}</details>}
-          {entry('New display name', 'Rename', (n) => run(db.from('profiles').update({ name: n }).eq('id', me)))}
         </>}
-        <footer className="flex justify-between border-t border-current/15 pt-2"><span className="truncate">{who(me)} @{profile.handle}</span><button className="underline" onClick={() => db.auth.signOut()}>Sign out</button></footer>
+        <details className="border-t border-current/15 pt-2">
+          <summary className="cursor-pointer truncate">Account: {who(me)} @{profile.handle}</summary>
+          <div className="space-y-2 pt-2">
+            <Entry id="mc-name" placeholder="New display name" action="Rename" submit={(n) => run(db.from('profiles').update({ name: n }).eq('id', me))} />
+            <button className="underline" onClick={() => db.auth.signOut()}>Sign out</button>
+            <p>To delete your account, type your handle. This cannot be undone.</p>
+            <Entry id="mc-delete" placeholder="Your handle" action="Delete" submit={async (h) => { if (h !== profile.handle) { setMsg('Handle does not match'); return false; } if (await run(db.rpc('delete_account'))) await db.auth.signOut({ scope: 'local' }); }} />
+          </div>
+        </details>
       </>}
       </div>
     </aside>

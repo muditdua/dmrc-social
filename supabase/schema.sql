@@ -1,24 +1,45 @@
-create table profiles(id uuid primary key references auth.users on delete cascade, handle text unique not null check(handle~'^[a-z0-9_]{3,20}$'));
-create table friendships(a uuid not null default auth.uid() references profiles on delete cascade, b uuid not null references profiles on delete cascade, status text not null default 'pending' check(status in('pending','accepted')), created_at timestamptz not null default now(), primary key(a,b), check(a<>b));
-create unique index on friendships(least(a,b),greatest(a,b));
-create table blocks(blocker uuid default auth.uid() references profiles on delete cascade, blocked uuid references profiles on delete cascade, primary key(blocker,blocked));
-create table rides(user_id uuid primary key default auth.uid() references profiles on delete cascade, origin text not null check(length(origin)<60), dest text not null check(length(dest)<60), note text check(length(note)<80), viewers uuid[] not null check(cardinality(viewers)<=10), expires_at timestamptz not null check(expires_at<=now()+interval '241 minutes'), updated_at timestamptz not null default now());
-create function ok(x uuid,y uuid) returns boolean language sql security definer set search_path=public as $$
+create table if not exists profiles(id uuid primary key references auth.users on delete cascade, handle text unique not null check(handle~'^[a-z0-9_]{3,20}$'));
+create table if not exists friendships(a uuid not null default auth.uid() references profiles on delete cascade, b uuid not null references profiles on delete cascade, status text not null default 'pending' check(status in('pending','accepted')), created_at timestamptz not null default now(), primary key(a,b), check(a<>b));
+create unique index if not exists friendships_least_greatest_idx on friendships(least(a,b),greatest(a,b));
+create table if not exists blocks(blocker uuid default auth.uid() references profiles on delete cascade, blocked uuid references profiles on delete cascade, primary key(blocker,blocked));
+create table if not exists rides(user_id uuid primary key default auth.uid() references profiles on delete cascade, origin text not null check(length(origin)<60), dest text not null check(length(dest)<60), note text check(length(note)<80), viewers uuid[] not null check(cardinality(viewers)<=10), expires_at timestamptz not null check(expires_at<=now()+interval '241 minutes'), updated_at timestamptz not null default now());
+create or replace function ok(x uuid,y uuid) returns boolean language sql security definer set search_path=public as $$
  select auth.uid() in(x,y) and exists(select 1 from friendships where status='accepted' and least(a,b)=least(x,y) and greatest(a,b)=greatest(x,y))
  and not exists(select 1 from blocks where (blocker=x and blocked=y) or (blocker=y and blocked=x)) $$;
-create function guard() returns trigger language plpgsql security definer set search_path=public as $$ begin
+create or replace function guard() returns trigger language plpgsql security definer set search_path=public as $$ begin
  if exists(select 1 from blocks where (blocker=new.a and blocked=new.b) or (blocker=new.b and blocked=new.a)) or (select count(*) from friendships where a=new.a and created_at>now()-interval '1 hour')>=20 then raise exception 'Request not allowed'; end if; return new; end $$;
-create trigger guard before insert on friendships for each row execute function guard();
+create or replace trigger guard before insert on friendships for each row execute function guard();
 alter table profiles enable row level security; alter table friendships enable row level security;
 alter table blocks enable row level security; alter table rides enable row level security;
+drop policy if exists r on profiles;
 create policy r on profiles for select to authenticated using(true);
+drop policy if exists i on profiles;
 create policy i on profiles for insert to authenticated with check(id=auth.uid());
+drop policy if exists r on friendships;
 create policy r on friendships for select using(auth.uid() in(a,b));
+drop policy if exists i on friendships;
 create policy i on friendships for insert with check(a=auth.uid() and status='pending');
+drop policy if exists u on friendships;
 create policy u on friendships for update using(b=auth.uid()) with check(b=auth.uid());
+drop policy if exists d on friendships;
 create policy d on friendships for delete using(auth.uid() in(a,b));
 revoke update on friendships from authenticated; grant update(status) on friendships to authenticated;
+drop policy if exists m on blocks;
 create policy m on blocks for all using(blocker=auth.uid()) with check(blocker=auth.uid());
+drop policy if exists m on rides;
 create policy m on rides for all using(user_id=auth.uid()) with check(user_id=auth.uid());
+drop policy if exists r on rides;
 create policy r on rides for select using(auth.uid()=any(viewers) and expires_at>now() and ok(user_id,auth.uid()));
-alter publication supabase_realtime add table rides;
+do $$ begin alter publication supabase_realtime add table rides; exception when duplicate_object then null; end $$;
+alter table profiles add column if not exists name text check(length(name)<=30);
+alter table rides add column if not exists paused boolean not null default false;
+alter table rides add column if not exists started_at timestamptz not null default now();
+alter table rides add column if not exists last_station text check(length(last_station)<60);
+revoke update on profiles from authenticated; grant update(name) on profiles to authenticated;
+drop policy if exists u on profiles;
+create policy u on profiles for update using(id=auth.uid()) with check(id=auth.uid());
+drop policy if exists r on rides;
+create policy r on rides for select using(not paused and auth.uid()=any(viewers) and expires_at>now() and ok(user_id,auth.uid()));
+create or replace function delete_account() returns void language sql security definer set search_path=public as $$ delete from auth.users where id=auth.uid() $$;
+revoke execute on function delete_account() from public, anon;
+grant execute on function delete_account() to authenticated;

@@ -40,13 +40,15 @@ export default function DragCards() {
       const onHandle = e.clientY - el.getBoundingClientRect().top < 16 || target.closest('[data-drag]');
       if (!onHandle || target.closest('button,input,select,a') || locked() || innerWidth < 768 || e.button) return;
       e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('mc-dragging');
       const [sx = 0, sy = 0] = el.style.translate.split(' ').map((v) => parseFloat(v) || 0);
       const move = (m: PointerEvent) => { pos[name] = fit(el, name, sx + m.clientX - e.clientX, sy + m.clientY - e.clientY); };
-      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); save('mc-card-pos', pos); };
+      const up = () => { el.classList.remove('mc-dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); save('mc-card-pos', pos); };
       addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     };
     const reset = () => { pos = {}; save('mc-card-pos', pos); apply(); };
-    const watch = new MutationObserver(soon);
+    const watch = new MutationObserver((list) => { if (list.some((m) => !(m.target as Element).closest?.('.leaflet-container'))) soon(); });
     watch.observe(document.body, { childList: true, subtree: true });
     addEventListener('pointerdown', down); addEventListener('resize', soon);
     addEventListener('mc-lock', apply); addEventListener('mc-reset', reset);

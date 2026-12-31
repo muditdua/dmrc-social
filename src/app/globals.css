@@ -39,7 +39,8 @@ button { cursor: pointer; transition: scale .15s, background-image .15s, filter 
 button:hover:not(:disabled) { background-image: linear-gradient(#8883, #8883); }
 button:active:not(:disabled) { scale: .97; background-image: linear-gradient(#8886, #8886); }
 button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-button:disabled { cursor: wait; }
+button:disabled { cursor: not-allowed; }
+.mc-dragging { transition: none !important; user-select: none; }
 
 .leaflet-route-glow-pane svg, .leaflet-route-lines-pane svg, .leaflet-route-stops-pane svg { pointer-events: none; }
 /* Soft shadows over a moving map are costly on phones; use borders there instead. */

@@ -155,6 +155,6 @@
   "oauth": "Authorization code + PKCE S256, HMAC with MCP_SECRET; code 5 min, token 30 days; consent after /mcp admin login. No dynamic client registration (enter Client ID/Secret in the client), codes not single-use, revoke by changing MCP_SECRET."
  },
  "socialClone": "Standalone clone. /friends + supabase/schema.sql: Google sign-in, handles, friends, block, expiring ride share. Keys prefixed mc-. Not built: GPS presence, overlap/interchange nudges, guest link, split fare, profile settings, pause.",
- "socialV2": "FriendsPanel drawer on / (also /friends). Run supabase/v2.sql once after schema.sql (re-runnable). Ghost, unblock, names, chips, estimates from route times. Not built: split fare, crowd reports, guest link, DB write throttle.",
- "uiV3": "DragCards.tsx moves planner, route and friends cards (desktop only, mc-card-pos, mc-card-lock; lock/reset in Settings). Friends card: Live/Friends tabs, no prompts. /friends redirects to /?friends=1. No schema change in v3; supabase/v2.sql still required. Untested in a browser."
+ "uiV3": "DragCards.tsx moves planner, route and friends cards (desktop only, mc-card-pos, mc-card-lock; lock/reset in Settings). Friends card: Live/Friends tabs, no prompts. /friends redirects to /?friends=1. No schema change in v3; SQL is in schema.sql. Untested in a browser.",
+ "v21": "Run only supabase/schema.sql (re-runnable, includes former v2.sql and delete_account RPC). Fixed shared input state, wait cursor, drag lag causes. Deferred: map live pins, avatar upload, ride default preferences. SQL and UI untested live."
 }
