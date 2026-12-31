@@ -1,4 +1,5 @@
 'use client';
+import DragCards from './DragCards';
 import FriendsPanel from './FriendsPanel';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -160,6 +161,7 @@ export default function MetroApp() {
           </div>
         </div>
       )}
+      <DragCards />
       <FriendsPanel from={query.from} to={query.to} />
     </main>
   );

@@ -7,7 +7,7 @@ import StationPicker from './StationPicker';
 import { edges } from '@/data/edges';
 import { stations } from '@/data/stations';
 import { DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
-import { save } from '@/lib/storage';
+import { load, save } from '@/lib/storage';
 import DisplayTab from './DisplayTab';
 
 const walked = new Set(edges.filter((e) => e.lineId === 'walk').flatMap((e) => [e.from, e.to]));
@@ -79,6 +79,8 @@ export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, on
             ))}
             {tab === 'data' && (
               <>
+                <button type="button" className="field" onClick={() => { save('mc-card-lock', !load('mc-card-lock', false)); dispatchEvent(new Event('mc-lock')); setNote(load('mc-card-lock', false) ? 'Card positions locked.' : 'Cards can be dragged.'); }}>Lock / unlock card positions</button>
+                <button type="button" className="field" onClick={() => { dispatchEvent(new Event('mc-reset')); setNote('Layout reset.'); }}>Reset layout</button>
                 <button type="button" className="field !border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => { save('mc-metro-trips', { saved: [], recent: [] }); window.dispatchEvent(new Event('mc-metro-trips-cleared')); setNote('Saved and recent routes cleared.'); }}>Clear saved & recent routes</button>
                 <button type="button" className="field" onClick={async () => {
                   try { await caches.delete('mc-metro-tiles-v1'); setNote('Cached map tiles cleared.'); } catch { setNote('This browser would not clear the cache.'); }

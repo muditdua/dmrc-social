@@ -108,3 +108,7 @@ html, body { overscroll-behavior: none; }
 .reduce-motion .fare-tip { transition: none; }
 
 .settings-box { height: min(600px, 85dvh); }
+@media (min-width: 768px) {
+  .mc-unlocked :is(.planner-sheet, .route-card, .friends-card)::before { content: ''; position: absolute; top: 4px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 4px; background: currentColor; opacity: .35; cursor: grab; }
+  .mc-unlocked [data-drag] { cursor: grab; }
+}
