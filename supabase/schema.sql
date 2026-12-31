@@ -43,3 +43,14 @@ create policy r on rides for select using(not paused and auth.uid()=any(viewers)
 create or replace function delete_account() returns void language sql security definer set search_path=public as $$ delete from auth.users where id=auth.uid() $$;
 revoke execute on function delete_account() from public, anon;
 grant execute on function delete_account() to authenticated;
+
+-- v2.2: circles, avatars, handle editing
+create table if not exists circles(id uuid primary key default gen_random_uuid(), owner uuid not null default auth.uid() references profiles on delete cascade, name text not null check(length(name) between 1 and 30), members uuid[] not null default '{}' check(cardinality(members)<=10));
+alter table circles enable row level security;
+drop policy if exists m on circles;
+create policy m on circles for all using(owner=auth.uid()) with check(owner=auth.uid());
+alter table profiles add column if not exists avatar_url text check(avatar_url is null or avatar_url ~ ('^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/avatars/'||id::text||'/'));
+grant update(name,handle,avatar_url) on profiles to authenticated;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('avatars','avatars',true,102400,array['image/webp','image/jpeg','image/png']) on conflict(id) do nothing;
+drop policy if exists mc_avatars on storage.objects;
+create policy mc_avatars on storage.objects for all to authenticated using(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);

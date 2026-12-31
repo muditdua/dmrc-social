@@ -1,4 +1,5 @@
 'use client';
+import FriendPins from './FriendPins';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Maximize } from 'lucide-react';
@@ -186,6 +187,7 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
       <Rotator angle={angle} />
       {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
       <Network layers={layers} opacity={route ? dimOpacity : 1} />
+      <FriendPins />
       {route && route.length > 0 && <RouteLayer halo={halo} route={route} dark={layers.dark} onSelect={onSelect} />}
       <Markers dimOpacity={dimOpacity} textScale={textScale} layers={layers} angle={angle} route={route} onSelect={onSelect} />
       <FitRoute route={route} />

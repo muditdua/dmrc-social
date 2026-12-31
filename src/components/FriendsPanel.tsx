@@ -1,13 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { createClient, type Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
+import { db as client } from '@/lib/social';
+import { load, save } from '@/lib/storage';
 import StationPicker from './StationPicker';
 import { stations } from '@/data/stations';
 import { edges } from '@/data/edges';
 import { findRoute } from '@/lib/dijkstra';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const db = url && key ? createClient(url, key, { auth: { storageKey: 'mc-auth' } }) : null;
+const db = client;
 type Profile = { id: string; handle: string; name: string | null };
 type Link = { a: string; b: string; status: string };
 type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null };
@@ -64,15 +65,19 @@ export default function FriendsPanel({ from = '', to = '' }) {
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
   }, []);
+  const [circles, setCircles] = useState<{ id: string; name: string; members: string[] }[]>([]);
+  const [circle, setCircle] = useState('');
   const me = session?.user.id;
 
   const refresh = useCallback(async () => {
     if (!db || !me) return;
     const [p, l, r, b] = await Promise.all([db.from('profiles').select(), db.from('friendships').select(), db.from('rides').select(), db.from('blocks').select('blocked')]);
+    db.from('circles').select().order('name').then((c) => setCircles(c.data ?? []));
     if (p.error || l.error || r.error || b.error) return setMsg('Could not refresh. Retrying.');
     setPeople(p.data); setLinks(l.data); setBlocked(b.data.map((x) => x.blocked));
     setRides((r.data as Ride[]).filter((x) => Date.parse(x.expires_at) > Date.now()));
   }, [me]);
+  useEffect(() => { if (shown) setLength(load('mc-share-defaults', { mins: 60 }).mins); }, [shown]);
   useEffect(() => {
     const sub = db?.auth.onAuthStateChange((_, s) => setSession(s));
     return () => sub?.data.subscription.unsubscribe();
@@ -106,7 +111,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
 
   if (!shown) return <button className="panel absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
-    <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex max-h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:max-h-[calc(100dvh-5rem)] md:w-80">
+    <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
       <header data-drag className="flex items-center gap-2">
         <b className="flex-1">Friends &amp; Live Share</b>
         <span title={online ? 'Live' : 'Reconnecting'} className={`size-2 rounded-full ${online ? 'bg-green-500' : 'bg-amber-500'}`} />
@@ -137,9 +142,19 @@ export default function FriendsPanel({ from = '', to = '' }) {
                 <legend>Share with ({viewers.length}/10)</legend>
                 {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
                 <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><b className="mr-1">{who(id).slice(0, 1).toUpperCase()}</b>{who(id)}</button>)}</div>
-                <div className="flex gap-3"><button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>Select circle</button><button type="button" className="underline" onClick={() => setViewers([])}>Clear</button></div>
+                <div className="flex flex-wrap items-center gap-1">{circles.map((c) => <button type="button" key={c.id} className={chip(circle === c.id)} onClick={() => { setCircle(c.id); setViewers(c.members.filter((m) => friends.includes(m)).slice(0, 10)); }}>{c.name}</button>)}<button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>All friends</button><button type="button" className="underline" onClick={() => { setViewers([]); setCircle(''); }}>Clear</button></div>
+                <details><summary className="cursor-pointer">Manage circles</summary>
+                  <div className="space-y-2 pt-2">
+                    <p className="opacity-60">Pick friends above, then save them.</p>
+                    <Entry id="mc-circle-new" placeholder="New circle, e.g. College crew" action="Create" submit={(n) => run(db.from('circles').insert({ name: n, members: viewers }))} />
+                    {circles.some((c) => c.id === circle) && <>
+                      <Entry id="mc-circle-name" placeholder="Rename selected circle" action="Rename" submit={(n) => run(db.from('circles').update({ name: n }).eq('id', circle))} />
+                      <div className="flex gap-3"><button type="button" className="underline" onClick={() => run(db.from('circles').update({ members: viewers }).eq('id', circle))}>Save selection to circle</button><button type="button" className="underline" onClick={() => run(db.from('circles').delete().eq('id', circle))}>Delete circle</button></div>
+                    </>}
+                  </div>
+                </details>
               </fieldset>
-              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, paused: false, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
+              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
             </>}
           </div>
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
@@ -162,15 +177,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
             </div>); })}
           {blocked.length > 0 && <details><summary className="cursor-pointer">Blocked ({blocked.length})</summary>{blocked.map((id) => <div key={id} className="flex justify-between py-1"><span>{who(id)}</span><button className="underline" onClick={() => run(db.from('blocks').delete().eq('blocked', id))}>Unblock</button></div>)}</details>}
         </>}
-        <details className="border-t border-current/15 pt-2">
-          <summary className="cursor-pointer truncate">Account: {who(me)} @{profile.handle}</summary>
-          <div className="space-y-2 pt-2">
-            <Entry id="mc-name" placeholder="New display name" action="Rename" submit={(n) => run(db.from('profiles').update({ name: n }).eq('id', me))} />
-            <button className="underline" onClick={() => db.auth.signOut()}>Sign out</button>
-            <p>To delete your account, type your handle. This cannot be undone.</p>
-            <Entry id="mc-delete" placeholder="Your handle" action="Delete" submit={async (h) => { if (h !== profile.handle) { setMsg('Handle does not match'); return false; } if (await run(db.rpc('delete_account'))) await db.auth.signOut({ scope: 'local' }); }} />
-          </div>
-        </details>
+        <label className="flex gap-2"><input type="checkbox" defaultChecked={load('mc-pins', true)} onChange={(e) => { save('mc-pins', e.target.checked); dispatchEvent(new Event('mc-pins')); }} /> Show friends on map</label>
       </>}
       </div>
     </aside>
