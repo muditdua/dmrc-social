@@ -154,5 +154,6 @@
   "notes": "No rate limiting. sw.js skips /api/ and /mcp.",
   "oauth": "Authorization code + PKCE S256, HMAC with MCP_SECRET; code 5 min, token 30 days; consent after /mcp admin login. No dynamic client registration (enter Client ID/Secret in the client), codes not single-use, revoke by changing MCP_SECRET."
  },
- "socialClone": "Standalone clone. /friends + supabase/schema.sql: Google sign-in, handles, friends, block, expiring ride share. Keys prefixed mc-. Not built: GPS presence, overlap/interchange nudges, guest link, split fare, profile settings, pause."
+ "socialClone": "Standalone clone. /friends + supabase/schema.sql: Google sign-in, handles, friends, block, expiring ride share. Keys prefixed mc-. Not built: GPS presence, overlap/interchange nudges, guest link, split fare, profile settings, pause.",
+ "socialV2": "FriendsPanel drawer on / (also /friends). Run supabase/v2.sql once after schema.sql (re-runnable). Ghost, unblock, names, chips, estimates from route times. Not built: split fare, crowd reports, guest link, DB write throttle."
 }

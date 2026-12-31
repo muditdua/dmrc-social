@@ -1,4 +1,5 @@
 'use client';
+import FriendsPanel from './FriendsPanel';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { edges } from '@/data/edges';
@@ -159,6 +160,7 @@ export default function MetroApp() {
           </div>
         </div>
       )}
+      <FriendsPanel from={query.from} to={query.to} />
     </main>
   );
 }
