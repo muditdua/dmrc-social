@@ -1,0 +1,27 @@
+:root { color-scheme: dark; }
+:root[data-theme='frosted-glass'] { --surface-panel: rgba(18,18,20,.88); --panel-blur: blur(14px); --surface-leg: rgba(255,255,255,.04); --surface-popover: #1c1c20; --popover-border: rgba(255,255,255,.16); --border-hairline: rgba(255,255,255,.11); --radius-panel: 16px; --shadow-panel: 0 20px 50px rgba(0,0,0,.55); --fare-offpeak: #34d399; --chip-active-bg: rgba(59,130,246,.2); --chip-active-border: rgba(96,165,250,.55); }
+:root[data-theme='neo-metro'] { --surface-panel: #111318; --panel-blur: none; --surface-leg: #161922; --surface-popover: #181c24; --popover-border: rgba(129,140,248,.45); --border-hairline: rgba(255,255,255,.18); --radius-panel: 6px; --shadow-panel: 0 0 0 1px rgba(255,255,255,.06), 0 14px 32px rgba(0,0,0,.65); --fare-offpeak: #6ee7b7; --chip-active-bg: rgba(99,102,241,.26); --chip-active-border: #818cf8; }
+:root[data-theme='minimal-native'] { --surface-panel: rgba(22,23,27,.94); --panel-blur: none; --surface-leg: rgba(255,255,255,.025); --surface-popover: #1f2126; --popover-border: rgba(255,255,255,.08); --border-hairline: rgba(255,255,255,.08); --radius-panel: 22px; --shadow-panel: 0 12px 30px rgba(0,0,0,.45); --fare-offpeak: #34d399; --chip-active-bg: rgba(255,255,255,.14); --chip-active-border: rgba(255,255,255,.3); }
+:root[data-theme='baseline'] { --surface-panel: #1a1a1c; --panel-blur: none; --surface-leg: #222225; --surface-popover: #1e1e22; --popover-border: rgba(255,255,255,.12); --border-hairline: rgba(255,255,255,.12); --radius-panel: 12px; --shadow-panel: 0 8px 24px rgba(0,0,0,.4); --fare-offpeak: #e5e7eb; --chip-active-bg: rgba(37,99,235,.85); --chip-active-border: rgba(37,99,235,.85); }
+
+/* Only paint properties change between themes, so switching never moves anything. */
+:root[data-theme] .panel { background: var(--surface-panel); color: #f4f4f5; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); backdrop-filter: var(--panel-blur); }
+:root[data-theme] .panel.menu, :root[data-theme] .panel.fare-tip, :root[data-theme] .panel .menu-head { background: var(--surface-popover); border-color: var(--popover-border); backdrop-filter: none; }
+@media (max-width: 767px) { :root[data-theme] .panel.sheet { border-radius: var(--radius-panel) var(--radius-panel) 0 0; } }
+:root[data-theme] .field { border-color: var(--border-hairline); border-radius: calc(var(--radius-panel) / 2); }
+:root[data-theme] select, :root[data-theme] option { background-color: var(--surface-popover); color: #f4f4f5; }
+:root[data-theme] .chip-on { background-color: var(--chip-active-bg); border-color: var(--chip-active-border); color: #fff; }
+
+.leg { border-left: 4px solid var(--leg-color); border-radius: 0 calc(var(--radius-panel) / 2) calc(var(--radius-panel) / 2) 0; background: var(--surface-leg); }
+:root[data-theme='frosted-glass'] .leg { background: linear-gradient(90deg, color-mix(in srgb, var(--leg-color) 14%, transparent) 0%, transparent 58%), var(--surface-leg); }
+:root[data-theme='neo-metro'] .leg { box-shadow: inset 0 1px 0 rgba(255,255,255,.07); border-top: 1px solid var(--border-hairline); }
+:root[data-theme='minimal-native'] .leg { border-radius: 0; border-bottom: 1px solid var(--border-hairline); background: transparent; }
+:root[data-theme='minimal-native'] .stop-label { text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+.line-pill { background: color-mix(in srgb, var(--leg-color) 18%, transparent); border: 1px solid color-mix(in srgb, var(--leg-color) 45%, transparent); color: color-mix(in srgb, var(--leg-color) 75%, white); }
+
+/* Planned route: soft neon under a flowing dash. */
+.route-halo { filter: blur(4px); }
+.route-march { animation: metro-flow .8s linear infinite; }
+@keyframes metro-flow { to { stroke-dashoffset: -18; } }
+@media (prefers-reduced-motion: reduce) { .route-march { animation: none; } }
+.reduce-motion .route-march { animation: none; }

@@ -1,0 +1,37 @@
+import type { Station } from '../types';
+
+// Ordered Kashmere Gate → Ballabhgarh. Kashmere Gate, Mandi House and Central
+// Secretariat are defined in earlier files.
+export const violetStations: Station[] = [
+  { id: 'lal-quila', name: 'Lal Quila', lat: 28.6578, lng: 77.2347, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'jama-masjid', name: 'Jama Masjid', lat: 28.6505, lng: 77.2362, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'delhi-gate', name: 'Delhi Gate', lat: 28.6401, lng: 77.2387, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'ito', name: 'ITO', lat: 28.6278, lng: 77.2402, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'janpath', name: 'Janpath', lat: 28.6251, lng: 77.217, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'khan-market', name: 'Khan Market', lat: 28.601, lng: 77.2252, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'jln-stadium', name: 'JLN Stadium', lat: 28.5871, lng: 77.231, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'jangpura', name: 'Jangpura', lat: 28.5837, lng: 77.2362, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'lajpat-nagar', name: 'Lajpat Nagar', lat: 28.5706, lng: 77.2343, lineIds: ['violet', 'pink'], isInterchange: true, phase: '2', status: 'operational', notes: 'Lajpat Nagar - Saket G Block corridor planned.' },
+  { id: 'moolchand', name: 'Moolchand', lat: 28.5648, lng: 77.231, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'kailash-colony', name: 'Kailash Colony', lat: 28.5555, lng: 77.2395, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'nehru-place', name: 'Nehru Place', lat: 28.5514, lng: 77.2507, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'kalkaji-mandir', name: 'Kalkaji Mandir', lat: 28.5495, lng: 77.257, lineIds: ['violet', 'magenta'], isInterchange: true, phase: '2', status: 'operational' },
+  { id: 'govind-puri', name: 'Govind Puri', lat: 28.5446, lng: 77.262, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'harkesh-nagar-okhla', name: 'Harkesh Nagar Okhla', lat: 28.543, lng: 77.2731, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'jasola-apollo', name: 'Jasola Apollo', lat: 28.5382, lng: 77.2811, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'sarita-vihar', name: 'Sarita Vihar', lat: 28.5294, lng: 77.2862, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'mohan-estate', name: 'Mohan Estate', lat: 28.5145, lng: 77.2902, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'tughlakabad-station', name: 'Tughlakabad Station', lat: 28.5032, lng: 77.2963, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational', notes: 'Golden Line interchange under construction.' },
+  { id: 'badarpur-border', name: 'Badarpur Border', lat: 28.4932, lng: 77.3008, lineIds: ['violet'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'sarai', name: 'Sarai', lat: 28.478, lng: 77.3028, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'nhpc-chowk', name: 'NHPC Chowk', lat: 28.4577, lng: 77.3048, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'mewala-maharajpur', name: 'Mewala Maharajpur', lat: 28.4485, lng: 77.3054, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'sector-28', name: 'Sector 28', lat: 28.4384, lng: 77.3067, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'badkal-mor', name: 'Badkal Mor', lat: 28.4228, lng: 77.3079, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'old-faridabad', name: 'Old Faridabad', lat: 28.4102, lng: 77.3086, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'neelam-chowk-ajronda', name: 'Neelam Chowk Ajronda', lat: 28.3977, lng: 77.3102, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'bata-chowk', name: 'Bata Chowk', lat: 28.3851, lng: 77.3114, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'escorts-mujesar', name: 'Escorts Mujesar', lat: 28.3702, lng: 77.3149, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'sant-surdas', name: 'Sant Surdas (Sihi)', lat: 28.3547, lng: 77.314, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'raja-nahar-singh', name: 'Raja Nahar Singh (Ballabhgarh)', lat: 28.3398, lng: 77.3166, lineIds: ['violet'], isInterchange: false, phase: '3', status: 'operational' },
+];

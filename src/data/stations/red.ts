@@ -1,0 +1,35 @@
+import type { Station } from '../types';
+
+// Ordered Rithala → Shaheed Sthal. Coordinates: DMRC website API extract, 2026-12-03
+// (github.com/Kitteshwar/delhi-transit-map)
+export const redStations: Station[] = [
+  { id: 'rithala', name: 'Rithala', lat: 28.7208, lng: 77.1072, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'dr-baba-saheb-ambedkar-hospital', name: 'Dr. Baba Saheb Ambedkar Hospital', lat: 28.7149, lng: 77.1155, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'rohini', name: 'Rohini', lat: 28.7077, lng: 77.1259, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'madhuban-chowk', name: 'Madhuban Chowk', lat: 28.7031, lng: 77.1325, lineIds: ['red', 'magenta'], isInterchange: true, phase: '1', status: 'operational', notes: 'Formerly Pitampura. Magenta interchange from 8 March 2026.' },
+  { id: 'kohat-enclave', name: 'Kohat Enclave', lat: 28.698, lng: 77.1405, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'netaji-subhash-place', name: 'Netaji Subhash Place', lat: 28.696, lng: 77.1526, lineIds: ['red', 'pink'], isInterchange: true, phase: '1', status: 'operational' },
+  { id: 'keshav-puram', name: 'Keshav Puram', lat: 28.6876, lng: 77.1625, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'kanhaiya-nagar', name: 'Kanhaiya Nagar', lat: 28.6824, lng: 77.1648, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'inderlok', name: 'Inderlok', lat: 28.6736, lng: 77.1703, lineIds: ['red', 'green'], isInterchange: true, phase: '1', status: 'operational' },
+  { id: 'shastri-nagar', name: 'Shastri Nagar', lat: 28.6701, lng: 77.1813, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'pratap-nagar', name: 'Pratap Nagar', lat: 28.6666, lng: 77.1989, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'pulbangash', name: 'Pulbangash', lat: 28.6664, lng: 77.2074, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational', notes: 'Magenta interchange under construction.' },
+  { id: 'tis-hazari', name: 'Tis Hazari', lat: 28.6671, lng: 77.2165, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'kashmere-gate', name: 'Kashmere Gate', lat: 28.6675, lng: 77.2282, lineIds: ['red', 'yellow', 'violet'], isInterchange: true, phase: '1', status: 'operational' },
+  { id: 'shastri-park', name: 'Shastri Park', lat: 28.6683, lng: 77.2503, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'seelampur', name: 'Seelampur', lat: 28.6699, lng: 77.2666, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'welcome', name: 'Welcome', lat: 28.6718, lng: 77.2777, lineIds: ['red', 'pink'], isInterchange: true, phase: '1', status: 'operational' },
+  { id: 'shahdara', name: 'Shahdara', lat: 28.6735, lng: 77.2899, lineIds: ['red'], isInterchange: false, phase: '1', status: 'operational' },
+  { id: 'mansarovar-park', name: 'Mansarovar Park', lat: 28.6756, lng: 77.3001, lineIds: ['red'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'jhilmil', name: 'Jhilmil', lat: 28.6758, lng: 77.3124, lineIds: ['red'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'dilshad-garden', name: 'Dilshad Garden', lat: 28.6759, lng: 77.3215, lineIds: ['red'], isInterchange: false, phase: '2', status: 'operational' },
+  { id: 'shaheed-nagar', name: 'Shaheed Nagar', lat: 28.6766, lng: 77.3338, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'raj-bagh', name: 'Raj Bagh', lat: 28.6808, lng: 77.3439, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'major-mohit-sharma-rajendra-nagar', name: 'Major Mohit Sharma Rajendra Nagar', lat: 28.6776, lng: 77.3581, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'shyam-park', name: 'Shyam Park', lat: 28.6782, lng: 77.3702, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'mohan-nagar', name: 'Mohan Nagar', lat: 28.6785, lng: 77.3839, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'arthala', name: 'Arthala', lat: 28.6729, lng: 77.3917, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'hindon-river', name: 'Hindon River', lat: 28.6734, lng: 77.4065, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+  { id: 'shaheed-sthal', name: 'Shaheed Sthal (New Bus Adda)', lat: 28.6705, lng: 77.4158, lineIds: ['red'], isInterchange: false, phase: '3', status: 'operational' },
+];
