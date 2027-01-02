@@ -20,6 +20,9 @@ export default function Account() {
     addEventListener('pointerdown', away, true); addEventListener('keydown', esc);
     return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc); };
   }, [open]);
+  const [draft, setDraft] = useState<{ blob: Blob; url: string } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!open) { setDraft(null); setDirty(false); } }, [open]);
   const refresh = useCallback(async () => {
     if (db && uid) {
       const { data, error } = await db.from('profiles').select('handle,name,avatar_url').eq('id', uid).maybeSingle();
@@ -38,9 +41,21 @@ export default function Account() {
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form);
-    const { error } = await db!.from('profiles').update({ name: String(f.get('name')).trim() || null, handle: String(f.get('handle')) }).eq('id', uid);
-    if (error) form.reset(); // roll the fields back to the saved values
-    done(error);
+    const bucket = db!.storage.from('avatars'), path = `${uid}/a-${Date.now()}`;
+    const changes: Record<string, string | null> = { name: String(f.get('name')).trim() || null, handle: String(f.get('handle')) };
+    let failed: { message: string } | null = null;
+    if (draft) {
+      failed = (await bucket.upload(path, draft.blob, { contentType: draft.blob.type })).error;
+      changes.avatar_url = bucket.getPublicUrl(path).data.publicUrl;
+    }
+    if (!failed) failed = (await db!.from('profiles').update(changes).eq('id', uid)).error;
+    if (draft) {
+      const old = (await bucket.list(uid)).data?.map((x) => `${uid}/${x.name}`) ?? [];
+      await bucket.remove(failed ? [path] : old.filter((x) => x !== path));
+    }
+    if (failed) form.reset();
+    setDraft(null); setDirty(false);
+    done(failed);
   };
   // Crop to a square and shrink in the browser, so uploads stay tiny.
   const upload = async (file?: File) => {
@@ -56,16 +71,13 @@ export default function Account() {
     try {
       const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.8));
       if (!blob) return setMsg('Could not read that image');
-      const path = `${uid}/avatar`;
-      const { error } = await db!.storage.from('avatars').upload(path, blob, { upsert: true, contentType: blob.type });
-      if (error) return setMsg(error.message);
-      done((await db!.from('profiles').update({ avatar_url: `${db!.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}` }).eq('id', uid)).error, 'Avatar saved');
+      setDraft({ blob, url: canvas.toDataURL('image/webp', 0.8) }); setMsg('');
     } catch { setMsg('Could not read that image'); }
   };
   const remove = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (new FormData(e.currentTarget).get('confirm') !== me?.handle) return setMsg('Handle does not match');
-    await db!.storage.from('avatars').remove([`${uid}/avatar`]);
+    await db!.storage.from('avatars').remove((await db!.storage.from('avatars').list(uid)).data?.map((x) => `${uid}/${x.name}`) ?? []);
     const { error } = await db!.rpc('delete_account');
     if (error) return setMsg(error.message);
     await db!.auth.signOut({ scope: 'local' }); setOpen(false);
@@ -85,8 +97,8 @@ export default function Account() {
           <button className="field">Save handle</button>
         </form>
       : <>
-        <p className="opacity-60">Avatar: photos and colours save immediately.</p>
-        <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
+        <p className="opacity-60">{draft || dirty ? <b className="text-amber-400">Unsaved changes. Press Save profile.</b> : 'Avatar and profile'}</p>
+        <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{draft ? <img src={draft.url} alt="New avatar preview" className="size-full rounded-full" /> : face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
         <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} avatar`} className="size-7 rounded-full" style={{ background: l.color }} onClick={() => {
           const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d')!;
           c.fillStyle = l.color; c.fillRect(0, 0, 256, 256);
@@ -94,7 +106,7 @@ export default function Account() {
           c.fillText((me.name || me.handle).slice(0, 1).toUpperCase(), 128, 136);
           store(canvas);
         }} />)}</div>
-        <form key={me.handle + me.name} onSubmit={submit} className="space-y-2">
+        <form key={me.handle + me.name} onSubmit={submit} onChange={() => setDirty(true)} className="space-y-2">
           <input name="name" aria-label="Display name" placeholder="Display name" autoComplete="off" maxLength={30} defaultValue={me.name ?? ''} className="field" />
           <input name="handle" aria-label="Handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" defaultValue={me.handle} className="field" />
           <button className="field">Save profile</button>

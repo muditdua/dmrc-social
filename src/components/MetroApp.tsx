@@ -97,6 +97,11 @@ export default function MetroApp() {
     const p = new URLSearchParams(location.search);
     if (!p.has('from') && !p.has('to')) suggest.locate();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const pick = (e: Event) => setSelected((e as CustomEvent<string>).detail);
+    addEventListener('mc-select', pick);
+    return () => removeEventListener('mc-select', pick);
+  }, []);
   const resetAll = () => { setTheme(DEFAULT_THEME); changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false, avoidWalks: false })); };
   const avoidance = {
     excluded,
@@ -171,7 +176,7 @@ export default function MetroApp() {
       )}
       <DragCards />
       <Account />
-      <FriendsPanel from={query.from} to={query.to} />
+      <FriendsPanel prefs={{ fewest: query.fewest, avoidCrowds: query.avoid, crowdedIds: prefs.crowded, crowdedPenalty: PENALTY[prefs.strength], longWalkIds: prefs.longWalks, avoidLongWalks: query.avoidWalks, excludedIds: excluded }} from={query.from} to={query.to} />
     </main>
   );
 }

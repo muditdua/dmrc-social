@@ -6,7 +6,7 @@ import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
 import { createPortal } from 'react-dom';
-import { overlap, progress } from '@/lib/progress';
+import { overlap, progress, type RoutePrefs } from '@/lib/progress';
 import { useAutoSnap } from '@/lib/useAutoSnap';
 import { load, save } from '@/lib/storage';
 import StationPicker from './StationPicker';
@@ -17,7 +17,7 @@ import { findRoute } from '@/lib/dijkstra';
 const db = client;
 type Profile = { id: string; handle: string; name: string | null; avatar_url: string | null };
 type Link = { a: string; b: string; status: string };
-type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null };
+type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null; route_prefs?: RoutePrefs | null };
 let lastTap = 0;
 const tooSoon = () => Date.now() - lastTap < 5000 || !(lastTap = Date.now());
 const open_ = edges.filter((e) => e.status === 'operational');
@@ -43,7 +43,7 @@ function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: str
   );
 }
 
-export default function FriendsPanel({ from = '', to = '' }) {
+export default function FriendsPanel({ from = '', to = '', prefs }: { from?: string; to?: string; prefs?: RoutePrefs }) {
   const [shown, setShown] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [people, setPeople] = useState<Profile[]>([]);
@@ -76,6 +76,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
     addEventListener('keydown', esc, true);
     return () => removeEventListener('keydown', esc, true);
   }, [confirm]);
+  const [gps, setGps] = useState('');
   const me = session?.user.id;
 
   const refresh = useCallback(async () => {
@@ -119,7 +120,14 @@ export default function FriendsPanel({ from = '', to = '' }) {
   const chip = (on: boolean) => `rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`;
   const card = 'space-y-2 rounded-xl border border-current/15 p-2';
 
-  useAutoSnap(!!mine && !mine.paused && snap, mine ? progress(mine).path : [], mine?.last_station ?? null, (id) => patch({ last_station: id, updated_at: stamp() }), setMsg);
+  useAutoSnap(!!mine && !mine.paused && snap, mine ? progress(mine).path : [], mine?.last_station ?? null, (id) => patch({ last_station: id, updated_at: stamp() }), setGps);
+  // Push planner changes (such as an avoided station) to the shared ride.
+  const wanted = JSON.stringify(prefs ?? null), stored = JSON.stringify(mine?.route_prefs ?? null), sharing = !!mine;
+  useEffect(() => {
+    if (!sharing || !db || !me || wanted === stored) return;
+    const t = setTimeout(() => { run(db.from('rides').update({ route_prefs: JSON.parse(wanted) }).eq('user_id', me)); }, 2000);
+    return () => clearTimeout(t);
+  }, [wanted, sharing, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!shown) return <button className="panel friends-pill absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
@@ -139,11 +147,11 @@ export default function FriendsPanel({ from = '', to = '' }) {
         {tab === 'Live' ? <>
           <div className={card}>
             {mine ? <>
-              <b>{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b>
-              <button type="button" aria-pressed={snap} className={chip(snap)} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button>
+              <div className="flex items-center justify-between gap-3"><b className="min-w-0">{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b><button type="button" aria-pressed={snap} className={`shrink-0 ${chip(snap)}`} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button></div>
+<p aria-live="polite" className="h-8 overflow-hidden text-xs opacity-70">{snap ? gps : ''}</p>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Near lift', 'Exit side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
               <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v })} />
-              <NearPicker origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
+              <NearPicker prefs={mine.route_prefs} origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
             </> : <>
               <b>Share my ride (off)</b>
               <StationPicker single label="From" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
@@ -166,7 +174,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
                   </div>
                 </details>
               </fieldset>
-              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
+              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, route_prefs: prefs ?? null, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
             </>}
           </div>
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}

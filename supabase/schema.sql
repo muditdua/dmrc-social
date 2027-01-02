@@ -54,3 +54,6 @@ grant update(name,handle,avatar_url) on profiles to authenticated;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('avatars','avatars',true,102400,array['image/webp','image/jpeg','image/png']) on conflict(id) do nothing;
 drop policy if exists mc_avatars on storage.objects;
 create policy mc_avatars on storage.objects for all to authenticated using(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+
+-- v2.6: the sharer's route settings, so everyone computes the same path
+alter table rides add column if not exists route_prefs jsonb check(pg_column_size(route_prefs) < 8000);

@@ -1,11 +1,13 @@
 import { edges } from '@/data/edges';
 import { findRoute } from '@/lib/dijkstra';
 
-type Ride = { origin: string; dest: string; last_station: string | null; started_at: string; updated_at: string };
+export type RoutePrefs = NonNullable<Parameters<typeof findRoute>[3]>;
+type Ride = { route_prefs?: RoutePrefs | null; origin: string; dest: string; last_station: string | null; started_at: string; updated_at: string };
 
 // Counts from the reported station when it is on the route, otherwise from the start of the ride.
 export function progress(r: Ride) {
-  const hops = findRoute(edges.filter((e) => e.status === 'operational'), r.origin, r.dest) ?? [];
+  const usable = edges.filter((e) => e.status === 'operational');
+  const hops = findRoute(usable, r.origin, r.dest, r.route_prefs ?? undefined) ?? findRoute(usable, r.origin, r.dest) ?? [];
   const path = hops.length ? [r.origin, ...hops.map((h) => h.to)] : [];
   const seen = r.last_station ? path.indexOf(r.last_station) : -1;
   const from = Math.max(seen, 0);
