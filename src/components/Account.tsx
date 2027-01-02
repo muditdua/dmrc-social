@@ -1,4 +1,5 @@
 'use client';
+import { useExclusive } from '@/lib/overlay';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { lines } from '@/data/lines';
 import { db } from '@/lib/social';
@@ -35,6 +36,7 @@ export default function Account() {
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (open) { refresh(); setPrefs(load('mc-share-defaults', { mins: 60, ghost: false })); } }, [open, refresh]);
+  useExclusive('account', open, () => setOpen(false));
   if (!db) return null;
   const done = async (error: { message: string } | null, ok = 'Profile saved') => { setMsg(error?.message ?? ok); await refresh(); };
   const prefer = (next: typeof prefs) => { setPrefs(next); save('mc-share-defaults', next); };

@@ -1,4 +1,5 @@
 'use client';
+import { useExclusive } from '@/lib/overlay';
 import { useNearest } from './useNearest';
 import Account from './Account';
 import DragCards from './DragCards';
@@ -102,6 +103,8 @@ export default function MetroApp() {
     addEventListener('mc-select', pick);
     return () => removeEventListener('mc-select', pick);
   }, []);
+  useExclusive('route', open.route, () => show('route', false));
+  useExclusive('layers', open.layers, () => show('layers', false));
   const resetAll = () => { setTheme(DEFAULT_THEME); changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false, avoidWalks: false })); };
   const avoidance = {
     excluded,

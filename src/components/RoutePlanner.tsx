@@ -1,6 +1,7 @@
 'use client';
+import { stations as allStations } from '@/data/stations';
 import { ArrowUpDown, Briefcase, House, LocateFixed, X } from 'lucide-react';
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react';
 import type { Station } from '@/data/types';
 import ChipRow from './ChipRow';
 import Grabber from './Grabber';
@@ -70,6 +71,9 @@ type Props = { home: string; work: string; avoidance: Avoidance; query: Query; o
 export default function RoutePlanner({ home, work, query, onChange, onLocate, route, options, avoidance, open, setOpen }: Props) {
   const { chips, isSaved, toggle, starred } = useTrips(query, !!route);
   // Functional update: the reply can arrive after other fields have changed.
+  const [mini, setMini] = useState(false);
+  useEffect(() => setMini(load('mc-route-mini', false)), []);
+  const toggleMini = (v: boolean) => { setMini(v); save('mc-route-mini', v); };
   const { locate, locating, status } = useNearest((station) => {
     onChange((q) => ({ ...q, from: station.id }));
     onLocate(station);
@@ -159,11 +163,16 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
           </div>
           {directions && <div className="mt-2 flex min-h-0 flex-1 flex-col">{card}</div>}
         </div>
-      {desktop && route && (
+      {desktop && route && (mini ? (
+        <button type="button" className="panel absolute right-3 top-40 z-[900] !rounded-full px-4 py-2 text-sm" onClick={() => toggleMini(false)}>
+          {allStations.find((s) => s.id === query.from)?.name} → {allStations.find((s) => s.id === query.to)?.name} · ~{Math.round(route.reduce((n, h) => n + h.edge.timeMinutes, 0))} min · Expand
+        </button>
+      ) : (
         <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex h-[min(36rem,calc(100dvh-11.5rem))] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
+          <button type="button" className="panel absolute -top-3 right-3 !rounded-full px-2 text-xs" onClick={() => toggleMini(true)}>Minimize</button>
           {card}
         </aside>
-      )}
+      ))}
     </>
   );
 }

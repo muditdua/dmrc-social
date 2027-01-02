@@ -57,3 +57,12 @@ create policy mc_avatars on storage.objects for all to authenticated using(bucke
 
 -- v2.6: the sharer's route settings, so everyone computes the same path
 alter table rides add column if not exists route_prefs jsonb check(pg_column_size(route_prefs) < 8000);
+
+-- v2.7: table privileges. Row access is still limited by the RLS policies above.
+grant select, insert, update, delete on table circles to authenticated;
+grant select, insert, delete on table friendships to authenticated;
+grant select, insert, delete on table blocks to authenticated;
+grant select, insert, update, delete on table rides to authenticated;
+grant select, insert on table profiles to authenticated;
+grant update(status) on friendships to authenticated;
+grant update(name,handle,avatar_url) on profiles to authenticated;

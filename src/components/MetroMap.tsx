@@ -68,6 +68,17 @@ function fitOptions(el: HTMLElement) {
   return { paddingTopLeft: [left + 40, 60] as [number, number], paddingBottomRight: [360, 40] as [number, number] };
 }
 
+// After a resize, re-centre the whole network, but only if the view was already zoomed out.
+function KeepFramed({ idle }: { idle: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    const frame = () => { if (idle && map.getZoom() <= 11) map.fitBounds([...byId.values()].filter((s) => s.status === 'operational').map((s) => [s.lat, s.lng] as [number, number]), { padding: [24, 24] }); };
+    map.on('resize', frame);
+    return () => { map.off('resize', frame); };
+  }, [map, idle]);
+  return null;
+}
+
 function FitRoute({ route }: { route: Hop[] | null }) {
   // A rotated map is larger than the screen, so pad by the hidden margin too.
   const map = useMap();
@@ -196,10 +207,11 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
   return (
     <div ref={frame} className={`map-frame relative h-full w-full overflow-hidden ${layers.basemap ? '' : 'no-basemap'}`}>
     <div ref={spin} className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
-    <MapContainer zoomSnap={0.25} center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
+    <MapContainer minZoom={9.5} zoomSnap={0.25} center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
       <Rotator angle={angle} />
       {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
       <Network layers={layers} opacity={route ? dimOpacity : 1} />
+      <KeepFramed idle={!route?.length} />
       <FriendPins />
       {route && route.length > 0 && <RouteLayer halo={halo} route={route} dark={layers.dark} onSelect={onSelect} />}
       <Markers dimOpacity={dimOpacity} textScale={textScale} layers={layers} angle={angle} route={route} onSelect={onSelect} />

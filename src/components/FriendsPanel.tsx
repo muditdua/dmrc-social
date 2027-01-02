@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useExclusive } from '@/lib/overlay';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { db as client } from '@/lib/social';
 import Face from './Face';
@@ -77,12 +78,14 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return () => removeEventListener('keydown', esc, true);
   }, [confirm]);
   const [gps, setGps] = useState('');
+  const noCircles = useRef(false);
+  const [pending, setPending] = useState(false);
   const me = session?.user.id;
 
   const refresh = useCallback(async () => {
     if (!db || !me) return;
     const [p, l, r, b] = await Promise.all([db.from('profiles').select(), db.from('friendships').select(), db.from('rides').select(), db.from('blocks').select('blocked')]);
-    db.from('circles').select().order('name').then((c) => setCircles(c.data ?? []));
+    if (!noCircles.current) db.from('circles').select().order('name').then((c) => { noCircles.current = ['42501', 'PGRST205'].includes(c.error?.code ?? ''); setPending(noCircles.current); setCircles(c.data ?? []); });
     if (p.error || l.error || r.error || b.error) return setMsg('Could not refresh. Retrying.');
     setPeople(p.data); setLinks(l.data); setBlocked(b.data.map((x) => x.blocked));
     setRides((r.data as Ride[]).filter((x) => Date.parse(x.expires_at) > Date.now()));
@@ -129,7 +132,16 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return () => clearTimeout(t);
   }, [wanted, sharing, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!shown) return <button className="panel friends-pill absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
+  useExclusive('friends', shown, () => setShown(false));
+  // Clicks on the map or chrome close the card; pop-ups rendered outside <main> do not.
+  useEffect(() => {
+    if (!shown) return;
+    const away = (e: PointerEvent) => { const t = e.target as Element; if (t.closest('main') && !t.closest('.friends-card')) setShown(false); };
+    addEventListener('pointerdown', away, true);
+    return () => removeEventListener('pointerdown', away, true);
+  }, [shown]);
+
+  if (!shown) return <button className="panel friends-pill absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 md:bottom-auto md:left-auto md:right-16 md:top-16 md:translate-x-0 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
     <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
       <header data-drag className="flex items-center gap-2">
@@ -148,10 +160,10 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
           <div className={card}>
             {mine ? <>
               <div className="flex items-center justify-between gap-3"><b className="min-w-0">{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b><button type="button" aria-pressed={snap} className={`shrink-0 ${chip(snap)}`} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button></div>
-<p aria-live="polite" className="h-8 overflow-hidden text-xs opacity-70">{snap ? gps : ''}</p>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Near lift', 'Exit side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
               <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v })} />
               <NearPicker prefs={mine.route_prefs} origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
+              {snap && gps && <p role="status" className="text-xs opacity-70">{gps}</p>}
             </> : <>
               <b>Share my ride (off)</b>
               <StationPicker single label="From" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
@@ -163,7 +175,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
                 {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
                 <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><Face url={face(id)} name={who(id)} />{who(id)}</button>)}</div>
                 <div className="flex flex-wrap items-center gap-1">{circles.map((c) => <button type="button" key={c.id} className={chip(circle === c.id)} onClick={() => { setCircle(c.id); setViewers(c.members.filter((m) => friends.includes(m)).slice(0, 10)); }}>{c.name}</button>)}<button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>All friends</button><button type="button" className="underline" onClick={() => { setViewers([]); setCircle(''); }}>Clear</button></div>
-                <details><summary className="cursor-pointer">Manage circles</summary>
+                <details><summary className="cursor-pointer">Manage circles{pending && ' (Circles migration pending)'}</summary>
                   <div className="space-y-2 pt-2">
                     <p className="opacity-60">Pick friends above, then save them.</p>
                     <Entry id="mc-circle-new" placeholder="New circle, e.g. College crew" action="Create" submit={(n) => run(db.from('circles').insert({ name: n, members: viewers }))} />

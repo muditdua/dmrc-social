@@ -1,4 +1,5 @@
 'use client';
+import { useExclusive } from '@/lib/overlay';
 import { Settings, X } from 'lucide-react';
 import { useState } from 'react';
 import Grabber from './Grabber';
@@ -31,6 +32,7 @@ function StationList({ label, ids, onChange }: { label: string; ids: string[]; o
 type Props = { theme: Theme; onTheme: (t: Theme) => void; open: boolean; setOpen: (v: boolean) => void; prefs: Prefs; onChange: (p: Prefs) => void; onResetAll: () => void };
 
 export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, onChange, onResetAll }: Props) {
+  useExclusive('settings', open, () => setOpen(false));
   const [tab, setTab] = useState<'crowded' | 'walks' | 'display' | 'themes' | 'data'>('crowded');
   const [note, setNote] = useState('');
   return (
