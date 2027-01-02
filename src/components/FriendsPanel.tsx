@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { db as client } from '@/lib/social';
 import FriendRequests from './FriendRequests';
+import { Users } from 'lucide-react';
+import { useNav } from '@/lib/nav';
 import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
@@ -41,7 +43,7 @@ function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: str
   return (
     <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await submit(value.trim())) setValue(''); }}>
       <input id={id} name={id} autoComplete="off" aria-label={placeholder} className="field min-w-0 flex-1" required maxLength={max} pattern={pattern} placeholder={placeholder} value={value} onChange={(e) => setValue(e.target.value)} />
-      <button className="rounded-full border border-current/25 px-3">{action}</button>
+      <button className="rounded-full border mc-edge px-3">{action}</button>
     </form>
   );
 }
@@ -83,6 +85,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
   const [gps, setGps] = useState('');
   const noCircles = useRef(false);
   const [pending, setPending] = useState(false);
+  const nav = useNav();
   const me = session?.user.id;
 
   const refresh = useCallback(async () => {
@@ -127,8 +130,8 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return run(db!.from('rides').update(v).eq('user_id', me!));
   };
   const stamp = () => new Date().toISOString();
-  const chip = (on: boolean) => `rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`;
-  const card = 'space-y-2 rounded-xl border border-current/15 p-2';
+  const chip = (on: boolean) => `rounded-full border mc-edge px-3 py-1 ${on ? 'mc-accent text-white' : ''}`;
+  const card = 'space-y-2 rounded-xl border mc-edge p-2';
 
   useAutoSnap(!!mine && !mine.paused && snap, mine ? progress(mine).path : [], mine?.last_station ?? null, (id) => patch({ last_station: id, updated_at: stamp() }), setGps);
   // Push planner changes (such as an avoided station) to the shared ride.
@@ -152,23 +155,21 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return () => removeEventListener('pointerdown', away, true);
   }, [shown]);
 
-  if (!shown) return <button className="panel friends-pill absolute right-[11.5rem] top-3 z-[900] px-3 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
-  return (
-    <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
-      <header data-drag className="flex items-center gap-2">
-        <b className="flex-1">Friends &amp; Live Share</b>
-        <span title={online ? 'Live' : 'Reconnecting'} className={`size-2 rounded-full ${online ? 'bg-green-500' : 'bg-amber-500'}`} />
-        <button className="px-2 text-lg" aria-label="Close" onClick={() => setShown(false)}>×</button>
-      </header>
+  return (<>
+    {nav && createPortal(<button type="button" className="mc-navbtn order-1" aria-expanded={shown} onClick={() => setShown(!shown)}><Users size={16} /> Friends{others.length > 0 && ` · ${others.length}`}</button>, nav)}
+    {shown && createPortal(<div className="mc-dim" onClick={() => setShown(false)}>
+    <aside role="dialog" aria-modal="true" aria-label="Friends and live share" className="mc-shell friends-card text-sm" onClick={(e) => e.stopPropagation()}>
+      <header className="mc-head"><div><h2 className="flex items-center gap-2 text-xl font-semibold">Friends &amp; Live Share <span title={online ? 'Live' : 'Reconnecting'} className={`size-2 rounded-full ${online ? 'bg-green-500' : 'bg-amber-500'}`} /></h2><p className="mc-muted">Share your ride and manage friends</p></div><button type="button" className="h-9 w-9 text-xl" aria-label="Close" onClick={() => setShown(false)}>×</button></header>
       {msg && <p role="alert" className="text-red-400">{msg}</p>}
-      <div className="min-h-0 space-y-2 overflow-y-auto">
+      <div className="mc-body space-y-3">
       {!db ? <p>Friends isn’t configured yet. Add the Supabase variables from .env.example.</p>
       : !me ? <button className="field" onClick={() => dispatchEvent(new Event('mc-open-account'))}>Sign in</button>
       : !profile ? <Entry id="mc-handle" placeholder="Choose a handle (a-z, 0-9, _)" action="Save" pattern="[a-z0-9_]{3,20}" submit={(h) => run(db.from('profiles').insert({ id: me, handle: h }))} />
       : <>
-        <div className="flex gap-1">{(['Live', 'Friends'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`flex-1 ${chip(tab === t)}`} onClick={() => { setTab(t); setMsg(''); }}>{t}</button>)}</div>
+        <div className="mc-tabs mc-line">{(['Live', 'Friends'] as const).map((t) => <button type="button" key={t} aria-pressed={tab === t} onClick={() => { setTab(t); setMsg(''); }}>{t}</button>)}</div>
         {tab === 'Live' ? <>
-          <div className={`${card} ${mine ? '' : 'mc-share'}`}>
+          <div className="mc-cols">
+<div className="mc-card space-y-2">
             {mine ? <>
               <div className="flex items-center justify-between gap-3"><b className="min-w-0">{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b><button type="button" aria-pressed={snap} className={`shrink-0 ${chip(snap)}`} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button></div>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Near lift', 'Exit side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
@@ -176,12 +177,17 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
               <NearPicker prefs={mine.route_prefs} origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
               {snap && gps && <p role="status" className="text-xs opacity-70">{gps}</p>}
             </> : <>
-              <b>Share my ride (off)</b>
-              <StationPicker single label="From" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
-              <StationPicker single label="To" stations={live} selected={dest ? [dest] : []} onPick={setDest} />
+              <h3 className="mc-label">Share my ride</h3>
+              <span className="block">From</span><StationPicker single label="Enter departure station" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
+              <span className="block">To</span><StationPicker single label="Enter destination station" stations={live} selected={dest ? [dest] : []} onPick={setDest} />
               <button className="underline" disabled={!from || !to} onClick={() => { setOrigin(from); setDest(to); }}>Use active route</button>
-              <div className="flex gap-1">{[30, 60, 120, 240].map((m) => <button key={m} className={chip(length === m)} onClick={() => setLength(m)}>{m < 60 ? '30m' : `${m / 60}h`}</button>)}</div>
-              <fieldset className="space-y-1">
+              <span className="block">Duration</span><div className="flex gap-1">{[30, 60, 120, 240].map((m) => <button key={m} className={chip(length === m)} onClick={() => setLength(m)}>{m < 60 ? '30m' : `${m / 60}h`}</button>)}</div>
+              
+              <button className="mc-accent w-full rounded-lg py-2.5 font-medium" disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, route_prefs: { ...prefs, legs: legs(origin, dest, prefs) }, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
+            </>}
+          </div>
+          <div className="space-y-3">
+{!mine && <div className="mc-card"><fieldset className="space-y-1">
                 <legend>Share with ({viewers.length}/10)</legend>
                 {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
                 <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><Face url={face(id)} color={tint(id)} name={who(id)} />{who(id)}</button>)}</div>
@@ -196,10 +202,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
                     </>}
                   </div>
                 </details>
-              </fieldset>
-              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, route_prefs: { ...prefs, legs: legs(origin, dest, prefs) }, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
-            </>}
-          </div>
+              </fieldset></div>}
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
           {others.map((r) => { const a = about(r, mine ?? (from && to ? { ...r, origin: from, dest: to, last_station: null, route_prefs: prefs } : undefined)); return (
             <div key={r.user_id} className={card}>
@@ -209,6 +212,9 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
               {r.last_station && <p>Last seen near {station(r.last_station)} · {mins(r.updated_at)}m ago{mins(r.updated_at) > 10 && ' (stale)'}</p>}
               <p className="opacity-60">{r.note} · ends in {Math.max(0, -mins(r.expires_at))}m</p>
             </div>); })}
+<PinsToggle />
+</div>
+</div>
         </> : <>
           <FriendRequests me={me} onChange={refresh} />
           {!links.length && <p className="opacity-60">Add a friend by their handle.</p>}
@@ -220,11 +226,11 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
             </div>); })}
           {blocked.length > 0 && <details><summary className="cursor-pointer">Blocked ({blocked.length})</summary>{blocked.map((id) => <div key={id} className="flex justify-between py-1"><span>{who(id)}</span><button className="underline" onClick={() => run(db.from('blocks').delete().eq('blocked', id))}>Unblock</button></div>)}</details>}
         </>}
-        <PinsToggle />
+        
       </>}
       </div>
-      {mine && tab === 'Live' && <div className="flex gap-2 border-t border-current/15 pt-2">
-        <button disabled={busy} className="flex-1 rounded-xl bg-blue-600 py-2 font-semibold text-white" onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button>
+      {mine && tab === 'Live' && <div className="flex gap-2 border-t mc-edge pt-2">
+        <button disabled={busy} className="flex-1 rounded-xl mc-accent py-2 font-semibold text-white" onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button>
         <button disabled={busy} className="flex-1 rounded-xl bg-red-600 py-2 font-semibold text-white" onClick={() => setConfirm(true)}>Stop</button>
       </div>}
       {confirm && mine && createPortal(<div className="fixed inset-0 z-[1400] flex items-end justify-center bg-black/60 p-3 md:items-center" onClick={() => setConfirm(false)}>
@@ -234,6 +240,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
           <div className="flex gap-2"><button autoFocus className="field flex-1" onClick={() => setConfirm(false)}>Keep sharing</button><button className="flex-1 rounded-xl bg-red-600 py-2 text-white" onClick={() => { setConfirm(false); setRides((all) => all.filter((r) => r.user_id !== me)); run(db!.from('rides').delete().eq('user_id', me!)); }}>Stop sharing</button></div>
         </div>
       </div>, document.body)}
-    </aside>
+    </aside></div>, document.body)}
+  </>
   );
 }

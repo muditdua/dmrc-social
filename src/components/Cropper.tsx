@@ -53,7 +53,7 @@ export default function Cropper({ file, onCancel, onUse }: { file: File; onCance
           <input type="range" aria-label="Zoom" className="flex-1" min={1} max={4} step={0.01} value={view.z} onChange={(e) => zoom(+e.target.value)} />
           <button type="button" className="px-2 text-lg" aria-label="Zoom in" onClick={() => zoom(view.z + 0.2)}>+</button>
         </div>
-        <div className="flex gap-2"><button type="button" className="field flex-1" onClick={onCancel}>Cancel</button><button type="button" className="flex-1 rounded-xl bg-blue-600 py-2 text-white" disabled={!img} onClick={use}>Use photo</button></div>
+        <div className="flex gap-2"><button type="button" className="field flex-1" onClick={onCancel}>Cancel</button><button type="button" className="flex-1 rounded-xl mc-accent py-2 text-white" disabled={!img} onClick={use}>Use photo</button></div>
       </div>
     </div>, document.body);
 }

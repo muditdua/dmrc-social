@@ -1,4 +1,6 @@
 'use client';
+import { createPortal } from 'react-dom';
+import { useNav } from '@/lib/nav';
 import { useExclusive } from '@/lib/overlay';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { lines } from '@/data/lines';
@@ -10,6 +12,7 @@ import { load, save } from '@/lib/storage';
 
 export default function Account() {
   const [open, setOpen] = useState(false);
+  const nav = useNav();
   const [uid, setUid] = useState('');
   const [tab, setTab] = useState('profile');
   const [mfa, setMfa] = useState(false);
@@ -108,11 +111,11 @@ export default function Account() {
     ? <img src={me.avatar_url} alt="" className="size-full rounded-full object-cover" />
     : <b className="flex size-full items-center justify-center rounded-full" style={{ background: me?.avatar_color ?? undefined }}>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
   return (<>
-    <button ref={trigger} className="panel absolute right-3 top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
+    {nav && createPortal(<button ref={trigger} className="mc-navbtn order-3 !size-9 justify-center overflow-hidden !rounded-full !p-0" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>, nav)}
     {open && <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-black/60 backdrop-blur-sm md:p-6">
-    <div ref={box} role="dialog" aria-modal="true" aria-label="Account" className="mc-account panel flex h-full w-full flex-col gap-3 p-4 text-sm md:h-[min(40rem,90dvh)] md:max-w-4xl md:!rounded-2xl">
+    <div ref={box} role="dialog" aria-modal="true" aria-label="Account" className="mc-account panel flex h-full w-full flex-col gap-3 p-4 text-sm md:h-[min(40rem,90dvh)] md:w-[94vw] md:max-w-4xl md:!rounded-2xl">
       <header className="flex items-start justify-between"><div><b className="text-xl">Account</b><p className="opacity-60">Manage your profile and settings</p></div><button className="px-2 text-xl" aria-label="Close" onClick={() => setOpen(false)}>×</button></header>
-      <nav className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none]">{tabs.map(([key, label]) => <button type="button" key={key} aria-current={tab === key} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 md:rounded-none md:border-b-2 ${tab === key ? 'bg-white/10 md:border-current md:bg-transparent' : 'opacity-60 md:border-transparent'}`} onClick={() => setTab(key)}>{label}</button>)}</nav>
+      <nav className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none]">{tabs.map(([key, label]) => <button type="button" key={key} aria-current={tab === key} className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] md:rounded-none md:border-b-2 ${tab === key ? 'mc-active md:border-current md:bg-transparent' : 'opacity-60 md:border-transparent'}`} onClick={() => setTab(key)}>{label}</button>)}</nav>
       <div className="min-h-0 flex-1 overflow-y-auto">
       {msg && <p role="status">{msg}</p>}
       {mfa ? <Security gate={() => { setMfa(false); location.reload(); }} />
@@ -126,7 +129,7 @@ export default function Account() {
       : <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
         <aside className="flex min-w-0 flex-col items-center gap-2 text-center">
         <div className="flex w-full flex-col items-center gap-2">
-          <span className="flex size-32 shrink-0 items-center justify-center overflow-hidden rounded-full border border-current/25">{photo ? <img src={photo} alt="" className="size-full object-cover" /> : <b className="flex size-full items-center justify-center" style={{ background: tint ?? undefined }}>{(me.name || me.handle).slice(0, 1).toUpperCase()}</b>}</span>
+          <span className="flex size-32 shrink-0 items-center justify-center overflow-hidden rounded-full border mc-edge">{photo ? <img src={photo} alt="" className="size-full object-cover" /> : <b className="flex size-full items-center justify-center" style={{ background: tint ?? undefined }}>{(me.name || me.handle).slice(0, 1).toUpperCase()}</b>}</span>
           <div className="w-full min-w-0">
             <b className="block truncate">{me.name || me.handle}</b>
             <span className="block truncate opacity-60">@{me.handle} · {me.tag}</span>

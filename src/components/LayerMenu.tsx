@@ -1,9 +1,10 @@
 'use client';
+import { createPortal } from 'react-dom';
+import { useNav } from '@/lib/nav';
 import PinsToggle from './PinsToggle';
 import { Layers as Icon } from 'lucide-react';
 import { lines } from '@/data/lines';
 import type { LineId, Status } from '@/data/types';
-import Grabber from './Grabber';
 
 export interface Layers {
   lines: Record<LineId, boolean>;
@@ -33,56 +34,58 @@ function Check({ on, set, text, color }: { on: boolean; set: (v: boolean) => voi
 
 type Props = { value: Layers; onChange: (v: Layers) => void; onReset: () => void; open: boolean; setOpen: (v: boolean) => void };
 
+function Toggle({ text, on, set, color, boxed }: { text: string; on: boolean; set: (v: boolean) => void; color?: string; boxed?: boolean }) {
+  return <label className={`flex items-center gap-2 ${boxed ? 'mc-row' : 'py-1'}`}>{color && <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />}<span className="min-w-0 flex-1">{text}</span><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /></label>;
+}
+
 export default function LayerMenu({ value, onChange, onReset, open, setOpen }: Props) {
   const group = <K extends 'lines' | 'status' | 'labels'>(k: K, id: string, v: boolean) => onChange({ ...value, [k]: { ...value[k], [id]: v } });
   const setLines = (on: (l: (typeof lines)[number]) => boolean) =>
     Object.fromEntries(lines.map((l) => [l.id, on(l)])) as Record<LineId, boolean>;
-  const action = 'rounded-md border border-current/30 px-2 py-0.5 text-xs';
+  const nav = useNav();
+  const action = 'mc-btn rounded-full px-3 py-1 text-xs';
   return (
     <>
-      {/* Tap or click anywhere else to close. */}
-      <div aria-hidden onClick={() => setOpen(false)} className={`fixed inset-0 z-[999] transition-opacity max-md:bg-black/30 ${open ? '' : 'pointer-events-none opacity-0'}`} />
-      <div className="pointer-events-none absolute right-16 top-3 z-[1000] flex flex-col items-end gap-2">
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="panel pointer-events-auto flex items-center gap-2 px-3 py-2"><Icon size={18} /> Layers</button>
-        <div data-sheet data-open={open} className="panel sheet drawer layers-sheet text-sm md:max-h-[75dvh] md:w-64">
-          <Grabber onClose={() => setOpen(false)} />
-          <PinsToggle />
-<div className="layers-cols">
+      {nav && createPortal(<button onClick={() => setOpen(!open)} aria-expanded={open} className="mc-navbtn order-2"><Icon size={16} /> Layers</button>, nav)}
+      {open && createPortal(<div className="mc-dim" onClick={() => setOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label="Layers" className="mc-shell" onClick={(e) => e.stopPropagation()}>
+          <header className="mc-head mc-line"><div className="min-w-0"><h2 className="text-xl font-semibold">Layers</h2><p className="mc-muted text-sm">Customize lines, labels, and map appearance</p></div>
+            <div className="flex items-center gap-2"><PinsToggle /><button type="button" className="h-9 w-9 text-xl" aria-label="Close layers" onClick={() => setOpen(false)}>×</button></div></header>
+          <div className="mc-body">
+<div className="mc-cols mc-cols-layers">
 <div>
-          <b>Lines</b>
+          <h3 className="mc-label">Lines</h3>
           <div className="my-1 flex flex-wrap gap-1">
             <button className={action} onClick={() => onChange({ ...value, lines: setLines(() => true) })}>Select all</button>
             <button className={action} onClick={() => onChange({ ...value, lines: setLines(() => false) })}>Deselect all</button>
             <button className={action} onClick={() => onChange({ ...value, lines: setLines((l) => l.status === 'operational'), status: { operational: true, under_construction: false, planned: false } })}>Only operational</button>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 md:grid-cols-1 md:gap-y-0">
-            {lines.map((l) => <Check key={l.id} color={l.color} on={value.lines[l.id]} set={(v) => group('lines', l.id, v)} text={l.name} />)}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {lines.map((l) => <Toggle boxed key={l.id} color={l.color} on={value.lines[l.id]} set={(v) => group('lines', l.id, v)} text={l.name} />)}
           </div>
 </div>
-<div className="space-y-2">
-          <div className="flex items-center justify-between"><b>Status</b><button className="rounded-full px-2 md:hidden" aria-label="Close layers" onClick={() => setOpen(false)}>✕</button></div>
-          <div className="grid grid-cols-2 gap-x-3 md:grid-cols-1">
-            <Check text="Operational" on={value.status.operational} set={(v) => group('status', 'operational', v)} />
-            <Check text="Under construction" on={value.status.under_construction} set={(v) => group('status', 'under_construction', v)} />
-            <Check text="Planned" on={value.status.planned} set={(v) => group('status', 'planned', v)} />
+<div className="space-y-3">
+          <div className="mc-card"><h3 className="mc-label">Status</h3>
+            <Toggle text="Operational" on={value.status.operational} set={(v) => group('status', 'operational', v)} />
+            <Toggle text="Under construction" on={value.status.under_construction} set={(v) => group('status', 'under_construction', v)} />
+            <Toggle text="Planned" on={value.status.planned} set={(v) => group('status', 'planned', v)} />
           </div>
-          <b>Labels</b>
-          <div className="grid grid-cols-2 gap-x-3 md:grid-cols-1">
-            <Check text="Stations" on={value.labels.station} set={(v) => onChange({ ...value, labels: { ...value.labels, station: v, all: v && value.labels.all } })} />
-            <Check text="Always show all station labels" on={value.labels.all} set={(v) => onChange({ ...value, labels: { ...value.labels, all: v, station: v || value.labels.station } })} />
-            <Check text="Interchanges" on={value.labels.interchange} set={(v) => group('labels', 'interchange', v)} />
-            <Check text="Under construction / planned" on={value.labels.planned} set={(v) => group('labels', 'planned', v)} />
+          <div className="mc-card"><h3 className="mc-label">Labels</h3>
+            <Toggle text="Stations" on={value.labels.station} set={(v) => onChange({ ...value, labels: { ...value.labels, station: v, all: v && value.labels.all } })} />
+            <Toggle text="Always show all station labels" on={value.labels.all} set={(v) => onChange({ ...value, labels: { ...value.labels, all: v, station: v || value.labels.station } })} />
+            <Toggle text="Interchanges" on={value.labels.interchange} set={(v) => group('labels', 'interchange', v)} />
+            <Toggle text="Under construction / planned" on={value.labels.planned} set={(v) => group('labels', 'planned', v)} />
           </div>
-          <b>Map</b>
-          <div className="grid grid-cols-2 gap-x-3 md:grid-cols-1">
-            <Check text="Dark map" on={value.dark} set={(v) => onChange({ ...value, dark: v })} />
-            <Check text="Show base map" on={value.basemap} set={(v) => onChange({ ...value, basemap: v })} />
+          <div className="mc-card"><h3 className="mc-label">Map</h3>
+            <Toggle text="Dark map" on={value.dark} set={(v) => onChange({ ...value, dark: v })} />
+            <Toggle text="Show base map" on={value.basemap} set={(v) => onChange({ ...value, basemap: v })} />
           </div>
-          <button className="field mt-2" onClick={onReset}>Reset defaults</button>
+          <button type="button" className="mc-btn w-full py-2.5" onClick={onReset}>Reset defaults</button>
 </div>
 </div>
+          </div>
         </div>
-      </div>
+      </div>, document.body)}
     </>
   );
 }

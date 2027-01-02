@@ -28,7 +28,7 @@ export default function PrivacyRides() {
     <div className="space-y-2">
       {uid ? <label className="flex items-center justify-between gap-3">Requests by my email<input type="checkbox" role="switch" checked={email} onChange={toggle} /></label> : <p>Sign in to change who can send you requests.</p>}
       <label className="flex items-center justify-between gap-3">Start rides in Ghost mode<input type="checkbox" role="switch" checked={prefs.ghost} onChange={() => prefer({ ...prefs, ghost: !prefs.ghost })} /></label>
-      <div className="mc-card flex flex-wrap items-center justify-between gap-2">Default ride duration<div className="flex gap-1">{([[30, '30m'], [60, '60m'], [120, '2h'], [240, '4h']] as const).map(([m, text]) => <button type="button" key={m} aria-pressed={prefs.mins === m} className={`rounded-full px-3 py-1 ${prefs.mins === m ? 'bg-blue-600 text-white' : 'border border-current/25'}`} onClick={() => prefer({ ...prefs, mins: m })}>{text}</button>)}</div></div>
+      <div className="mc-card flex flex-wrap items-center justify-between gap-2">Default ride duration<div className="flex gap-1">{([[30, '30m'], [60, '60m'], [120, '2h'], [240, '4h']] as const).map(([m, text]) => <button type="button" key={m} aria-pressed={prefs.mins === m} className={`rounded-full px-3 py-1 ${prefs.mins === m ? 'mc-accent text-white' : 'border mc-edge'}`} onClick={() => prefer({ ...prefs, mins: m })}>{text}</button>)}</div></div>
       {msg && <p role="status">{msg}</p>}
     </div>
   );

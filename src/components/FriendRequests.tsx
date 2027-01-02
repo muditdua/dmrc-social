@@ -28,7 +28,7 @@ export default function FriendRequests({ me, onChange }: { me: string; onChange:
   const send = async (how: string, value: string) => { const { data, error } = await db!.rpc('request_friend', { how, value }); done(error, data as string); };
   const submit = (how: string) => (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = e.currentTarget; send(how, String(new FormData(form).get('v'))); form.reset(); };
   const [declining, setDeclining] = useState('');
-  const btn = 'rounded-full border border-current/25 px-3 py-1';
+  const btn = 'rounded-full border mc-edge px-3 py-1';
   return (
     <div className="space-y-2">
       {msg && <p role="status" className="text-xs">{msg}</p>}

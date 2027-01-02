@@ -189,6 +189,7 @@ export default function MetroApp() {
           </div>
         </div>
       )}
+      <div id="mc-nav" className="absolute right-3 top-3 z-[900] flex items-center gap-2" />
       <DragCards />
       <InviteSheet />
       <Account />
