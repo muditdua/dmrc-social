@@ -157,3 +157,23 @@ grant execute on function invite_info(text) to authenticated;
 -- people you asked stay visible while a decline is shown
 drop policy if exists r2 on profiles;
 create policy r2 on profiles for select to authenticated using(exists(select 1 from friend_requests q where q.status='declined' and q.requester_id=auth.uid() and q.recipient_id=profiles.id));
+
+-- v2.13: display tag, code revoke, and 2FA enforced on table access
+alter table profiles add column if not exists tag text check(tag ~ '^[A-Z0-9]{1,6}$');
+grant update(tag) on profiles to authenticated;
+create or replace function mc_tag() returns trigger language plpgsql as $$ begin
+ if tg_op='UPDATE' then
+  if new.handle<>old.handle and new.tag is not distinct from old.tag then new.tag:=null; end if;
+ end if;
+ new.tag:=upper(coalesce(new.tag,substr(replace(gen_random_uuid()::text,'-',''),1,6))); return new; end $$;
+create or replace trigger mc_tag before insert or update on profiles for each row execute function mc_tag();
+update profiles set tag=null where tag is null;
+grant delete on pairing_codes to authenticated;
+drop policy if exists revoke_own on pairing_codes;
+create policy revoke_own on pairing_codes for delete using(owner=auth.uid());
+create or replace function mc_aal_ok() returns boolean language sql stable security definer set search_path=public as $$
+ select coalesce(auth.jwt()->>'aal','aal1')='aal2' or not exists(select 1 from auth.mfa_factors where user_id=auth.uid() and status='verified') $$;
+do $$ declare t text; begin foreach t in array array['profiles','friendships','blocks','rides','circles','friend_requests','pairing_codes'] loop
+ execute format('drop policy if exists mfa on %I',t);
+ execute format('create policy mfa on %I as restrictive for all to authenticated using(mc_aal_ok()) with check(mc_aal_ok())',t);
+end loop; end $$;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { db } from '@/lib/social';
 import { ping } from '@/lib/sync';
+import SignIn from './SignIn';
 import Face from './Face';
 
 type Info = { id: string; handle: string; name: string | null; avatar_url: string | null; state: string; until: string | null };
@@ -47,7 +48,7 @@ export default function InviteSheet() {
       <div role="dialog" aria-modal="true" aria-label="Friend invite" className="panel w-full max-w-sm space-y-3 !rounded-2xl p-4 text-sm">
         <b>Friend invite</b>
         {!db ? <p>Friends isn’t configured.</p>
-          : !uid ? <><p>Sign in to see who invited you.</p><button className="field" onClick={() => db!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/friends` } })}>Sign in with Google</button></>
+          : !uid ? <><p>Sign in to see who invited you.</p><SignIn /></>
           : needHandle ? <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); const handle = String(new FormData(e.currentTarget).get('h')); const { error } = await db!.from('profiles').insert({ id: uid, handle }); if (error) setMsg(error.message); else look(); }}><p>Choose your handle first.</p><input name="h" aria-label="Your handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" className="field" /><button className="field">Save handle</button></form>
           : info && <p><Face url={info.avatar_url} name={info.name || info.handle} />{info.name || info.handle} @{info.handle} · {info.id.slice(-4)}</p>}
         {uid && (msg || (info && note[info.state])) && <p role="status">{(info && note[info.state]) || msg}</p>}

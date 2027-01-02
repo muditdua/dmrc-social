@@ -1,9 +1,8 @@
 'use client';
 import PrivacyRides from './PrivacyRides';
-import { useExclusive } from '@/lib/overlay';
 import { Settings, X } from 'lucide-react';
-import { useState } from 'react';
-import Grabber from './Grabber';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { DEFAULT_THEME, THEMES, type Theme } from '@/lib/theme';
 import StationPicker from './StationPicker';
 import { edges } from '@/data/edges';
@@ -33,24 +32,18 @@ function StationList({ label, ids, onChange }: { label: string; ids: string[]; o
 type Props = { theme: Theme; onTheme: (t: Theme) => void; open: boolean; setOpen: (v: boolean) => void; prefs: Prefs; onChange: (p: Prefs) => void; onResetAll: () => void };
 
 export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, onChange, onResetAll }: Props) {
-  useExclusive('settings', open, () => setOpen(false));
   const [tab, setTab] = useState<'crowded' | 'walks' | 'display' | 'themes' | 'data' | 'privacy'>('crowded');
   const [note, setNote] = useState('');
-  return (
-    <>
-      <button type="button" className="panel absolute right-[7.5rem] top-3 z-[900] p-2.5" aria-label="Settings" onClick={() => setOpen(true)}><Settings size={20} /></button>
-        <div data-open={open} className="overlay fixed inset-0 z-[1300] flex items-end justify-center bg-black/50 backdrop-blur-sm md:items-center" onClick={() => setOpen(false)}>
-          <div data-sheet data-open={open} role="dialog" aria-modal="true" aria-label="Settings" className="panel drawer settings-box text-sm" onClick={(e) => e.stopPropagation()}>
-            <Grabber onClose={() => setOpen(false)} />
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">Settings</h2>
-              <button type="button" aria-label="Close settings" onClick={() => setOpen(false)}><X size={18} /></button>
-            </div>
-            <div className="grid shrink-0 grid-cols-3 gap-1">
-              {([['crowded', 'Crowded'], ['walks', 'Long walks'], ['display', 'Display & Access'], ['themes', 'Themes'], ['data', 'Data & reset'], ['privacy', 'Privacy & Rides']] as const).map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-full border border-current/30 px-2 py-1 text-xs ${tab === key ? 'bg-blue-600 text-white' : ''}`}>{label}</button>
-              ))}
-            </div>
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent).detail; if (d) setTab(d.tab); setSlot(d?.el ?? null); };
+    addEventListener('mc-settings', on);
+    return () => removeEventListener('mc-settings', on);
+  }, []);
+  useEffect(() => {
+    if (open) { dispatchEvent(new CustomEvent('mc-open-account', { detail: 'crowded' })); setOpen(false); }
+  }, [open, setOpen]);
+  return slot ? createPortal(<div className="space-y-2">
             {tab === 'crowded' && (
               <>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={prefs.avoidCrowded} onChange={(e) => onChange({ ...prefs, avoidCrowded: e.target.checked })} />Avoid crowded interchanges by default</label>
@@ -94,8 +87,5 @@ export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, on
                 <p className="text-xs opacity-60">Unofficial app. Fares and distances are estimates and may be inaccurate; please verify on the official DMRC app or site.</p>
               </>
             )}
-          </div>
-        </div>
-    </>
-  );
+  </div>, slot) : null;
 }

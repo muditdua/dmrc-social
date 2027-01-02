@@ -163,7 +163,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
       {msg && <p role="alert" className="text-red-400">{msg}</p>}
       <div className="min-h-0 space-y-2 overflow-y-auto">
       {!db ? <p>Friends isn’t configured yet. Add the Supabase variables from .env.example.</p>
-      : !me ? <button className="field" onClick={() => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/friends` } })}>Sign in with Google</button>
+      : !me ? <button className="field" onClick={() => dispatchEvent(new Event('mc-open-account'))}>Sign in</button>
       : !profile ? <Entry id="mc-handle" placeholder="Choose a handle (a-z, 0-9, _)" action="Save" pattern="[a-z0-9_]{3,20}" submit={(h) => run(db.from('profiles').insert({ id: me, handle: h }))} />
       : <>
         <div className="flex gap-1">{(['Live', 'Friends'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`flex-1 ${chip(tab === t)}`} onClick={() => { setTab(t); setMsg(''); }}>{t}</button>)}</div>
