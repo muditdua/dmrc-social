@@ -2,6 +2,7 @@
 import { useExclusive } from '@/lib/overlay';
 import { useNearest } from './useNearest';
 import Account from './Account';
+import InviteSheet from './InviteSheet';
 import DragCards from './DragCards';
 import FriendsPanel from './FriendsPanel';
 import dynamic from 'next/dynamic';
@@ -183,6 +184,7 @@ export default function MetroApp() {
         </div>
       )}
       <DragCards />
+      <InviteSheet />
       <Account />
       <FriendsPanel prefs={{ fewest: query.fewest, avoidCrowds: query.avoid, crowdedIds: prefs.crowded, crowdedPenalty: PENALTY[prefs.strength], longWalkIds: prefs.longWalks, avoidLongWalks: query.avoidWalks, excludedIds: excluded }} from={query.from} to={query.to} />
     </main>

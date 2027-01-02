@@ -9,9 +9,11 @@ import { load, save } from '@/lib/storage';
 export default function Account() {
   const [open, setOpen] = useState(false);
   const [uid, setUid] = useState('');
+  const [email, setEmail] = useState('');
+  const [showEmail, setShowEmail] = useState(false);
+  const [danger, setDanger] = useState(false);
   const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null; avatar_color?: string | null; allow_email_requests?: boolean } | null>(null);
   const [msg, setMsg] = useState('');
-  const [prefs, setPrefs] = useState({ mins: 60, ghost: false });
   const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   // Show the last known avatar at once; Supabase then confirms or clears it.
   useEffect(() => setMe(load('mc-account', null)), []);
@@ -27,7 +29,7 @@ export default function Account() {
   const [file, setFile] = useState<File | null>(null);
   const [removed, setRemoved] = useState(false);
   const [color, setColor] = useState<string | null>(null);
-  useEffect(() => { if (!open) { setDraft(null); setDirty(false); setFile(null); setRemoved(false); setColor(null); } }, [open]);
+  useEffect(() => { if (!open) { setDanger(false); setShowEmail(false); setDraft(null); setDirty(false); setFile(null); setRemoved(false); setColor(null); } }, [open]);
   const refresh = useCallback(async () => {
     if (db && uid) {
       const { data, error } = await db.from('profiles').select('handle,name,avatar_url,avatar_color,allow_email_requests').eq('id', uid).maybeSingle();
@@ -35,15 +37,14 @@ export default function Account() {
     }
   }, [uid]);
   useEffect(() => {
-    const sub = db?.auth.onAuthStateChange((_, s) => { setUid(s?.user.id ?? ''); if (!s) { setMe(null); save('mc-account', null); } });
+    const sub = db?.auth.onAuthStateChange((_, s) => { setUid(s?.user.id ?? ''); setEmail(s?.user.email ?? ''); if (!s) { setMe(null); save('mc-account', null); } });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
-  useEffect(() => { if (open) { refresh(); setPrefs(load('mc-share-defaults', { mins: 60, ghost: false })); } }, [open, refresh]);
+  useEffect(() => { if (open) { refresh(); } }, [open, refresh]);
   useExclusive('account', open, () => setOpen(false));
   if (!db) return null;
   const done = async (error: { message: string } | null, ok = 'Profile saved') => { setMsg(error?.message ?? ok); await refresh(); };
-  const prefer = (next: typeof prefs) => { setPrefs(next); save('mc-share-defaults', next); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form);
@@ -76,6 +77,10 @@ export default function Account() {
     if (error) return setMsg(error.message);
     await db!.auth.signOut({ scope: 'local' }); setOpen(false);
   };
+  // Re-crop the saved photo by loading it back as a file.
+  const adjust = async () => {
+    try { setFile(new File([await (await fetch(photo!)).blob()], 'avatar')); } catch { setMsg('Could not load the photo'); }
+  };
   const face = me?.avatar_url
     ? <img src={me.avatar_url} alt="" className="size-full rounded-full object-cover" />
     : <b className="flex size-full items-center justify-center rounded-full" style={{ background: me?.avatar_color ?? undefined }}>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
@@ -91,25 +96,33 @@ export default function Account() {
           <button className="field">Save handle</button>
         </form>
       : <>
-        <p className="opacity-60">{draft || dirty || removed || color ? <b className="text-amber-400">Unsaved changes. Press Save profile.</b> : 'Avatar and profile'}</p>
-        <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{photo ? <img src={photo} alt="" className="size-full rounded-full object-cover" /> : <b className="flex size-full items-center justify-center rounded-full" style={{ background: tint ?? undefined }}>{(me.name || me.handle).slice(0, 1).toUpperCase()}</b>}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
-        {photo ? <button type="button" className="underline" onClick={() => { setDraft(null); setRemoved(true); }}>Remove photo</button>
-          : <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} colour`} aria-pressed={tint === l.color} className={`size-7 rounded-full ${tint === l.color ? 'ring-2 ring-white' : ''}`} style={{ background: l.color }} onClick={() => setColor(l.color)} />)}</div>}
+        <div className="flex items-center gap-3">
+          <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-current/25">{photo ? <img src={photo} alt="" className="size-full object-cover" /> : <b className="flex size-full items-center justify-center" style={{ background: tint ?? undefined }}>{(me.name || me.handle).slice(0, 1).toUpperCase()}</b>}</span>
+          <div className="min-w-0">
+            <b className="block truncate">{me.name || me.handle}</b>
+            <span className="block truncate opacity-60">@{me.handle} · {uid.slice(-4)}</span>
+            <button type="button" className="block max-w-full truncate opacity-60" aria-label="Show or hide email" onClick={() => setShowEmail(!showEmail)}>{showEmail ? email : email.replace(/^(.{2}).*@/, '$1•••@')}</button>
+          </div>
+        </div>
+        <h3 className="text-xs font-semibold uppercase opacity-60">Profile</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="cursor-pointer underline">Choose photo<input type="file" accept="image/*" className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
+          {photo && <><button type="button" className="underline" onClick={adjust}>Adjust photo</button><button type="button" className="underline" onClick={() => { setDraft(null); setRemoved(true); }}>Remove photo</button></>}
+        </div>
+        {!photo && <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} colour`} aria-pressed={tint === l.color} className={`size-7 rounded-full ${tint === l.color ? 'ring-2 ring-white' : ''}`} style={{ background: l.color }} onClick={() => setColor(l.color)} />)}</div>}
         {file && <Cropper file={file} onCancel={() => setFile(null)} onUse={(blob, url) => { setDraft({ blob, url }); setRemoved(false); setFile(null); }} />}
         <form key={me.handle + me.name} onSubmit={submit} onChange={() => setDirty(true)} className="space-y-2">
           <input name="name" aria-label="Display name" placeholder="Display name" autoComplete="off" maxLength={30} defaultValue={me.name ?? ''} className="field" />
           <input name="handle" aria-label="Handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" defaultValue={me.handle} className="field" />
+          {(draft || dirty || removed || color) && <p className="text-amber-400">Unsaved changes</p>}
           <button className="field">Save profile</button>
         </form>
-        <select aria-label="Default ride duration" className="field" value={prefs.mins} onChange={(e) => prefer({ ...prefs, mins: +e.target.value })}>{[30, 60, 120, 240].map((m) => <option key={m} value={m}>Default ride: {m} minutes</option>)}</select>
-        <label className="flex gap-2"><input type="checkbox" checked={prefs.ghost} onChange={(e) => prefer({ ...prefs, ghost: e.target.checked })} /> Start rides in Ghost mode</label>
-        <button type="button" className="field" aria-pressed={!!me.allow_email_requests} onClick={async () => {
-          const next = !me.allow_email_requests;
-          setMe({ ...me, allow_email_requests: next });
-          done((await db!.from('profiles').update({ allow_email_requests: next }).eq('id', uid)).error, 'Email setting saved');
-        }}>Requests by my email: {me.allow_email_requests ? 'On' : 'Off'}</button>
+        <h3 className="text-xs font-semibold uppercase opacity-60">Session</h3>
+        <p className="opacity-60">Privacy and ride defaults are in Settings, under Privacy &amp; Rides.</p>
         <button className="field" onClick={() => db!.auth.signOut()}>Sign out</button>
-        <form onSubmit={remove} className="space-y-2"><p>Delete account: type your handle. This cannot be undone.</p><input name="confirm" aria-label="Confirm handle" autoComplete="off" required className="field" /><button className="field text-red-400">Delete account</button></form>
+        <h3 className="text-xs font-semibold uppercase opacity-60">Danger zone</h3>
+        {!danger ? <button type="button" className="text-red-400 underline" onClick={() => setDanger(true)}>Delete account…</button>
+          : <form onSubmit={remove} className="space-y-2"><p>Type your handle. This cannot be undone.</p><input name="confirm" aria-label="Confirm handle" autoComplete="off" required className="field" /><div className="flex gap-2"><button type="button" className="field" onClick={() => setDanger(false)}>Cancel</button><button className="field text-red-400">Delete account</button></div></form>}
       </>}
     </div>}
   </>);

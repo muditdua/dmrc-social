@@ -123,7 +123,7 @@ declare t uuid; done constant text:='If that code or address accepts requests, a
  else select owner into t from pairing_codes where code=upper(trim(value)) and expires_at>now(); end if;
  if t is null or t=auth.uid() or mc_blocked(t,auth.uid())
   or exists(select 1 from friendships where least(a,b)=least(t,auth.uid()) and greatest(a,b)=greatest(t,auth.uid()))
-  or exists(select 1 from friend_requests where requester_id=auth.uid() and recipient_id=t and status='declined' and created_at>now()-interval '7 days') then return done; end if;
+  or mc_cooldown(auth.uid(),t) is not null then return done; end if;
  insert into friend_requests(requester_id,recipient_id,via) values(auth.uid(),t,how) on conflict do nothing;
  return done; end $$;
 create or replace function answer_request(req uuid, accept boolean) returns void language plpgsql security definer set search_path=public as $$
@@ -132,3 +132,28 @@ declare q friend_requests; begin
  if q.id is not null and accept and not mc_blocked(q.requester_id,q.recipient_id) then insert into friendships(a,b,status) values(q.requester_id,q.recipient_id,'accepted') on conflict do nothing; end if; end $$;
 revoke execute on function new_code(), mc_limited(), mc_blocked(uuid,uuid), preview_code(text), request_friend(text,text), answer_request(uuid,boolean) from public, anon, authenticated;
 grant execute on function new_code(), preview_code(text), request_friend(text,text), answer_request(uuid,boolean) to authenticated;
+
+-- v2.12: cooldown runs from the decline, and an invite holder can see where they stand
+alter table friend_requests add column if not exists responded_at timestamptz;
+create or replace function mc_stamp() returns trigger language plpgsql as $$ begin if new.status<>old.status then new.responded_at:=now(); end if; return new; end $$;
+create or replace trigger mc_stamp before update on friend_requests for each row execute function mc_stamp();
+create or replace function mc_cooldown(x uuid,y uuid) returns timestamptz language sql security definer set search_path=public as $$
+ select max(coalesce(responded_at,created_at))+interval '7 days' from friend_requests where requester_id=x and recipient_id=y and status='declined' and coalesce(responded_at,created_at)>now()-interval '7 days' $$;
+create or replace function invite_info(c text) returns table(id uuid,handle text,name text,avatar_url text,state text,until timestamptz) language plpgsql security definer set search_path=public as $$
+#variable_conflict use_column
+declare t uuid; cool timestamptz; begin
+ if mc_limited() then return; end if;
+ select owner into t from pairing_codes where code=upper(trim(c)) and expires_at>now() and owner<>auth.uid() and not mc_blocked(owner,auth.uid());
+ if t is null then return; end if;
+ cool:=mc_cooldown(auth.uid(),t);
+ return query select p.id,p.handle,p.name,p.avatar_url, case
+  when exists(select 1 from friendships f where least(f.a,f.b)=least(t,auth.uid()) and greatest(f.a,f.b)=greatest(t,auth.uid())) then 'friends'
+  when exists(select 1 from friend_requests q where q.status='pending' and q.requester_id=t and q.recipient_id=auth.uid()) then 'incoming'
+  when exists(select 1 from friend_requests q where q.status='pending' and q.via<>'email' and q.requester_id=auth.uid() and q.recipient_id=t) then 'pending'
+  when cool is not null then 'cooldown' else 'none' end, cool
+ from profiles p where p.id=t; end $$;
+revoke execute on function mc_cooldown(uuid,uuid), invite_info(text) from public, anon, authenticated;
+grant execute on function invite_info(text) to authenticated;
+-- people you asked stay visible while a decline is shown
+drop policy if exists r2 on profiles;
+create policy r2 on profiles for select to authenticated using(exists(select 1 from friend_requests q where q.status='declined' and q.requester_id=auth.uid() and q.recipient_id=profiles.id));

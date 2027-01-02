@@ -1,4 +1,5 @@
 'use client';
+import PrivacyRides from './PrivacyRides';
 import { useExclusive } from '@/lib/overlay';
 import { Settings, X } from 'lucide-react';
 import { useState } from 'react';
@@ -33,7 +34,7 @@ type Props = { theme: Theme; onTheme: (t: Theme) => void; open: boolean; setOpen
 
 export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, onChange, onResetAll }: Props) {
   useExclusive('settings', open, () => setOpen(false));
-  const [tab, setTab] = useState<'crowded' | 'walks' | 'display' | 'themes' | 'data'>('crowded');
+  const [tab, setTab] = useState<'crowded' | 'walks' | 'display' | 'themes' | 'data' | 'privacy'>('crowded');
   const [note, setNote] = useState('');
   return (
     <>
@@ -46,7 +47,7 @@ export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, on
               <button type="button" aria-label="Close settings" onClick={() => setOpen(false)}><X size={18} /></button>
             </div>
             <div className="grid shrink-0 grid-cols-3 gap-1">
-              {([['crowded', 'Crowded'], ['walks', 'Long walks'], ['display', 'Display & Access'], ['themes', 'Themes'], ['data', 'Data & reset']] as const).map(([key, label]) => (
+              {([['crowded', 'Crowded'], ['walks', 'Long walks'], ['display', 'Display & Access'], ['themes', 'Themes'], ['data', 'Data & reset'], ['privacy', 'Privacy & Rides']] as const).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-full border border-current/30 px-2 py-1 text-xs ${tab === key ? 'bg-blue-600 text-white' : ''}`}>{label}</button>
               ))}
             </div>
@@ -79,6 +80,7 @@ export default function SettingsPanel({ theme, onTheme, open, setOpen, prefs, on
                 <span className="min-w-0 flex-1"><b className="block">{t.name}{t.id === DEFAULT_THEME && <span className="ml-2 text-[10px] font-normal opacity-60">Default</span>}</b><span className="block truncate text-xs opacity-70">{t.summary}</span></span>
               </button>
             ))}
+            {tab === 'privacy' && <PrivacyRides />}
             {tab === 'data' && (
               <>
                 <button type="button" className="field" onClick={() => { save('mc-card-lock', !load('mc-card-lock', false)); dispatchEvent(new Event('mc-lock')); setNote(load('mc-card-lock', false) ? 'Card positions locked.' : 'Cards can be dragged.'); }}>Lock / unlock card positions</button>
