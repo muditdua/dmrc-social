@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { lines } from '@/data/lines';
 import { db } from '@/lib/social';
 import { load, save } from '@/lib/storage';
@@ -10,16 +10,30 @@ export default function Account() {
   const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null } | null>(null);
   const [msg, setMsg] = useState('');
   const [prefs, setPrefs] = useState({ mins: 60, ghost: false });
+  const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
+  // Show the last known avatar at once; Supabase then confirms or clears it.
+  useEffect(() => setMe(load('mc-account', null)), []);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('pointerdown', away, true); addEventListener('keydown', esc);
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc); };
+  }, [open]);
   const refresh = useCallback(async () => {
-    if (db && uid) setMe((await db.from('profiles').select('handle,name,avatar_url').eq('id', uid).maybeSingle()).data);
+    if (db && uid) {
+      const { data, error } = await db.from('profiles').select('handle,name,avatar_url').eq('id', uid).maybeSingle();
+      if (!error) { setMe(data); save('mc-account', data); }
+    }
   }, [uid]);
   useEffect(() => {
-    const sub = db?.auth.onAuthStateChange((_, s) => { setUid(s?.user.id ?? ''); if (!s) setMe(null); });
+    const sub = db?.auth.onAuthStateChange((_, s) => { setUid(s?.user.id ?? ''); if (!s) { setMe(null); save('mc-account', null); } });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
+  useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (open) { refresh(); setPrefs(load('mc-share-defaults', { mins: 60, ghost: false })); } }, [open, refresh]);
   if (!db) return null;
-  const done = async (error: { message: string } | null) => { setMsg(error?.message ?? 'Saved'); await refresh(); };
+  const done = async (error: { message: string } | null, ok = 'Profile saved') => { setMsg(error?.message ?? ok); await refresh(); };
   const prefer = (next: typeof prefs) => { setPrefs(next); save('mc-share-defaults', next); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -45,7 +59,7 @@ export default function Account() {
       const path = `${uid}/avatar`;
       const { error } = await db!.storage.from('avatars').upload(path, blob, { upsert: true, contentType: blob.type });
       if (error) return setMsg(error.message);
-      done((await db!.from('profiles').update({ avatar_url: `${db!.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}` }).eq('id', uid)).error);
+      done((await db!.from('profiles').update({ avatar_url: `${db!.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}` }).eq('id', uid)).error, 'Avatar saved');
     } catch { setMsg('Could not read that image'); }
   };
   const remove = async (e: FormEvent<HTMLFormElement>) => {
@@ -60,8 +74,8 @@ export default function Account() {
     ? <img src={me.avatar_url} alt="" className="size-full rounded-full object-cover" />
     : <b>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
   return (<>
-    <button className="panel absolute right-[11rem] top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
-    {open && <div role="dialog" aria-label="Account" className="panel absolute right-3 top-16 z-[1250] max-h-[calc(100dvh-5rem)] w-72 space-y-3 overflow-y-auto !rounded-2xl p-3 text-sm">
+    <button ref={trigger} className="panel absolute right-[11rem] top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
+    {open && <div ref={box} role="dialog" aria-label="Account" className="panel absolute right-3 top-16 z-[1250] max-h-[calc(100dvh-5rem)] w-72 space-y-3 overflow-y-auto !rounded-2xl p-3 text-sm">
       <button className="float-right px-2 text-lg" aria-label="Close" onClick={() => setOpen(false)}>×</button>
       <b>Account</b>
       {msg && <p role="status">{msg}</p>}
@@ -71,6 +85,7 @@ export default function Account() {
           <button className="field">Save handle</button>
         </form>
       : <>
+        <p className="opacity-60">Avatar: photos and colours save immediately.</p>
         <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
         <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} avatar`} className="size-7 rounded-full" style={{ background: l.color }} onClick={() => {
           const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d')!;

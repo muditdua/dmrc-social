@@ -6,7 +6,7 @@ import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
 import { createPortal } from 'react-dom';
-import { progress } from '@/lib/progress';
+import { overlap, progress } from '@/lib/progress';
 import { useAutoSnap } from '@/lib/useAutoSnap';
 import { load, save } from '@/lib/storage';
 import StationPicker from './StationPicker';
@@ -30,7 +30,7 @@ const mins = (t: string) => Math.round((Date.now() - Date.parse(t)) / 60000);
 function about(r: Ride, mine: ReturnType<typeof path>) {
   const p = progress(r), used = new Set(mine.flatMap((h) => [h.from, h.to]));
   const change = p.change ? `Switching at ${station(p.change.station)} in ~${p.change.mins} min${HEAVY.includes(station(p.change.station)) ? ' (busy interchange)' : ''}` : '';
-  return { change, eta: p.eta, cross: p.hops.some((h) => used.has(h.from) || used.has(h.to)) };
+  return { change, eta: p.eta, cross: overlap([...used], p.path) };
 }
 
 function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: string; placeholder: string; action: string; submit: (v: string) => PromiseLike<boolean | void> | void; pattern?: string; max?: number }) {
@@ -140,8 +140,8 @@ export default function FriendsPanel({ from = '', to = '' }) {
           <div className={card}>
             {mine ? <>
               <b>{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b>
-              <label className="flex gap-2"><input type="checkbox" checked={snap} onChange={(e) => snapTo(e.target.checked)} /> Auto-snap GPS</label>
-              <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Pink Line side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
+              <button type="button" aria-pressed={snap} className={chip(snap)} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button>
+              <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Near lift', 'Exit side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
               <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v })} />
               <NearPicker origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
             </> : <>
@@ -172,7 +172,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
           {others.map((r) => { const a = about(r, myRoute); return (
             <div key={r.user_id} className={card}>
-              <Face url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> Might cross paths</span>}
+              <Face url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> {a.cross}</span>}
               <p>{station(r.origin)} to {station(r.dest)}, ~{a.eta} min left (estimate)</p>
               {a.change && <p>{a.change}</p>}
               {r.last_station && <p>Last seen near {station(r.last_station)} · {mins(r.updated_at)}m ago{mins(r.updated_at) > 10 && ' (stale)'}</p>}

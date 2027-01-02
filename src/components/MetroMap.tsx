@@ -154,6 +154,19 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
   const [angle, setAngle] = useState(0);
   const [fit, setFit] = useState(0);
+  // Two-finger twist. Applied on release, and only past 15°, so pinch zoom is left alone.
+  useEffect(() => {
+    const el = spin.current?.parentElement;
+    if (!el) return;
+    let start: number | null = null, turn = 0;
+    const measure = (t: TouchList) => (Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180) / Math.PI;
+    const begin = (e: TouchEvent) => { if (e.touches.length === 2) { start = measure(e.touches); turn = 0; } };
+    const move = (e: TouchEvent) => { if (start !== null && e.touches.length === 2) turn = ((measure(e.touches) - start + 540) % 360) - 180; };
+    const end = () => { if (start === null) return; start = null; const by = Math.round(turn); if (Math.abs(by) > 15) setAngle((a) => a + by); };
+    const opts = { capture: true, passive: true };
+    el.addEventListener('touchstart', begin, opts); el.addEventListener('touchmove', move, opts); el.addEventListener('touchend', end, opts); el.addEventListener('touchcancel', end, opts);
+    return () => { el.removeEventListener('touchstart', begin, true); el.removeEventListener('touchmove', move, true); el.removeEventListener('touchend', end, true); el.removeEventListener('touchcancel', end, true); };
+  }, []);
   const shown = ((angle % 360) + 360) % 360;
   const frame = useRef<HTMLDivElement>(null);
 

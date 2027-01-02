@@ -10,5 +10,5 @@ export default function PinsToggle() {
     addEventListener('mc-pins', sync);
     return () => removeEventListener('mc-pins', sync);
   }, []);
-  return <label className="flex gap-2 py-1"><input type="checkbox" checked={on} onChange={(e) => { save('mc-pins', e.target.checked); dispatchEvent(new Event('mc-pins')); }} /> Show friends on map</label>;
+  return <button type="button" aria-pressed={on} className={`my-1 rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`} onClick={() => { save('mc-pins', !on); dispatchEvent(new Event('mc-pins')); }}>Show friends on map: {on ? 'On' : 'Off'}</button>;
 }

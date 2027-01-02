@@ -18,3 +18,10 @@ export function progress(r: Ride) {
   }
   return { hops, path, at, change, eta: Math.max(0, Math.round(t - since)) };
 }
+
+// Same set of stations means the same corridor; any shared station means the paths may cross.
+export function overlap(mine: string[], theirs: string[]) {
+  const shared = theirs.filter((id) => mine.includes(id)).length;
+  if (!shared) return '';
+  return shared === theirs.length && new Set(mine).size === new Set(theirs).size ? 'Same route' : 'Might cross paths';
+}
