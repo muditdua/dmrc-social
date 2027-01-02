@@ -7,7 +7,8 @@ import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
 import { createPortal } from 'react-dom';
-import { overlap, progress, type RoutePrefs } from '@/lib/progress';
+import { onSync, ping } from '@/lib/sync';
+import { legs, overlap, progress, type RoutePrefs, type Saved } from '@/lib/progress';
 import { useAutoSnap } from '@/lib/useAutoSnap';
 import { load, save } from '@/lib/storage';
 import StationPicker from './StationPicker';
@@ -18,7 +19,7 @@ import { findRoute } from '@/lib/dijkstra';
 const db = client;
 type Profile = { id: string; handle: string; name: string | null; avatar_url: string | null };
 type Link = { a: string; b: string; status: string };
-type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null; route_prefs?: RoutePrefs | null };
+type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null; route_prefs?: Saved | null };
 let lastTap = 0;
 const tooSoon = () => Date.now() - lastTap < 5000 || !(lastTap = Date.now());
 const open_ = edges.filter((e) => e.status === 'operational');
@@ -28,10 +29,10 @@ const HEAVY = ['Rajiv Chowk', 'Kashmere Gate', 'Mandi House', 'Azadpur', 'Hauz K
 const path = (a: string, b: string) => (a && b && a !== b ? findRoute(open_, a, b) ?? [] : []);
 const mins = (t: string) => Math.round((Date.now() - Date.parse(t)) / 60000);
 
-function about(r: Ride, mine: ReturnType<typeof path>) {
-  const p = progress(r), used = new Set(mine.flatMap((h) => [h.from, h.to]));
+function about(r: Ride, mine?: Ride) {
+  const p = progress(r);
   const change = p.change ? `Switching at ${station(p.change.station)} in ~${p.change.mins} min${HEAVY.includes(station(p.change.station)) ? ' (busy interchange)' : ''}` : '';
-  return { change, eta: p.eta, cross: overlap([...used], p.path) };
+  return { change, eta: p.eta, cross: mine ? overlap(mine, r) : '' };
 }
 
 function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: string; placeholder: string; action: string; submit: (v: string) => PromiseLike<boolean | void> | void; pattern?: string; max?: number }) {
@@ -101,14 +102,15 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     // supabase-js rejoins dropped channels itself; polling covers missed events.
     const ch = db.channel('mc-rides').on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, refresh).subscribe((s) => setOnline(s === 'SUBSCRIBED'));
     const timer = setInterval(refresh, 30000);
-    window.addEventListener('online', refresh);
-    return () => { clearInterval(timer); window.removeEventListener('online', refresh); db.removeChannel(ch); };
+    addEventListener('online', refresh);
+    const off = onSync(refresh);
+    return () => { off(); clearInterval(timer); window.removeEventListener('online', refresh); db.removeChannel(ch); };
   }, [me, refresh]);
 
   const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
     setBusy(true);
     const { error } = await q;
-    setBusy(false); setMsg(error?.message ?? ''); await refresh(); dispatchEvent(new Event('mc-pins'));
+    setBusy(false); setMsg(error?.message ?? ''); if (!error) ping(); await refresh(); dispatchEvent(new Event('mc-pins'));
     return !error;
   };
   const face = (id: string) => people.find((x) => x.id === id)?.avatar_url;
@@ -116,21 +118,27 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
   const profile = people.find((p) => p.id === me);
   const mine = rides.find((r) => r.user_id === me);
   const others = rides.filter((r) => r.user_id !== me);
-  const myRoute = from && to ? path(from, to) : mine ? path(mine.origin, mine.dest) : [];
   const friends = links.filter((l) => l.status === 'accepted').map((l) => (l.a === me ? l.b : l.a));
-  const patch = (v: Partial<Ride>) => run(db!.from('rides').update(v).eq('user_id', me!));
+  const patch = (v: Partial<Ride>) => {
+    setRides((all) => all.map((r) => (r.user_id === me ? { ...r, ...v } : r)));
+    return run(db!.from('rides').update(v).eq('user_id', me!));
+  };
   const stamp = () => new Date().toISOString();
   const chip = (on: boolean) => `rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`;
   const card = 'space-y-2 rounded-xl border border-current/15 p-2';
 
   useAutoSnap(!!mine && !mine.paused && snap, mine ? progress(mine).path : [], mine?.last_station ?? null, (id) => patch({ last_station: id, updated_at: stamp() }), setGps);
   // Push planner changes (such as an avoided station) to the shared ride.
-  const wanted = JSON.stringify(prefs ?? null), stored = JSON.stringify(mine?.route_prefs ?? null), sharing = !!mine;
+  const wanted = JSON.stringify(prefs ?? null), last = useRef(wanted);
   useEffect(() => {
-    if (!sharing || !db || !me || wanted === stored) return;
-    const t = setTimeout(() => { run(db.from('rides').update({ route_prefs: JSON.parse(wanted) }).eq('user_id', me)); }, 2000);
+    if (wanted === last.current) return;
+    const t = setTimeout(() => {
+      last.current = wanted;
+      const next = JSON.parse(wanted) as RoutePrefs | null;
+      if (mine) patch({ route_prefs: { ...next, legs: legs(mine.origin, mine.dest, next) } });
+    }, 1000);
     return () => clearTimeout(t);
-  }, [wanted, sharing, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useExclusive('friends', shown, () => setShown(false));
   // Clicks on the map or chrome close the card; pop-ups rendered outside <main> do not.
@@ -186,14 +194,14 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
                   </div>
                 </details>
               </fieldset>
-              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, route_prefs: prefs ?? null, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
+              <button className={chip(true)} disabled={busy || !path(origin, dest).length || !viewers.length} onClick={async () => { const now = new Date(); if (await run(db.from('rides').upsert({ user_id: me, origin, dest, viewers, route_prefs: { ...prefs, legs: legs(origin, dest, prefs) }, paused: load('mc-share-defaults', { ghost: false }).ghost, note: null, last_station: null, started_at: now.toISOString(), updated_at: now.toISOString(), expires_at: new Date(+now + length * 60000).toISOString() }))) setViewers([]); }}>Start sharing</button>
             </>}
           </div>
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
-          {others.map((r) => { const a = about(r, myRoute); return (
+          {others.map((r) => { const a = about(r, mine ?? (from && to ? { ...r, origin: from, dest: to, last_station: null, route_prefs: prefs } : undefined)); return (
             <div key={r.user_id} className={card}>
               <Face url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> {a.cross}</span>}
-              <p>{station(r.origin)} to {station(r.dest)}, ~{a.eta} min left (estimate)</p>
+              <p>{station(r.origin)} to {station(r.dest)}, ~{a.eta} min left from {station(progress(r).at)}</p>
               {a.change && <p>{a.change}</p>}
               {r.last_station && <p>Last seen near {station(r.last_station)} · {mins(r.updated_at)}m ago{mins(r.updated_at) > 10 && ' (stale)'}</p>}
               <p className="opacity-60">{r.note} · ends in {Math.max(0, -mins(r.expires_at))}m</p>
@@ -220,7 +228,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
         <div role="alertdialog" aria-modal="true" aria-label="Stop sharing your ride?" className="panel w-full max-w-sm space-y-3 !rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
           <b>Stop sharing your ride?</b>
           <p>{station(mine.origin)} to {station(mine.dest)}, visible to {mine.viewers.map(who).join(', ')}.</p>
-          <div className="flex gap-2"><button autoFocus className="field flex-1" onClick={() => setConfirm(false)}>Keep sharing</button><button className="flex-1 rounded-xl bg-red-600 py-2 text-white" onClick={() => { setConfirm(false); run(db!.from('rides').delete().eq('user_id', me!)); }}>Stop sharing</button></div>
+          <div className="flex gap-2"><button autoFocus className="field flex-1" onClick={() => setConfirm(false)}>Keep sharing</button><button className="flex-1 rounded-xl bg-red-600 py-2 text-white" onClick={() => { setConfirm(false); setRides((all) => all.filter((r) => r.user_id !== me)); run(db!.from('rides').delete().eq('user_id', me!)); }}>Stop sharing</button></div>
         </div>
       </div>, document.body)}
     </aside>

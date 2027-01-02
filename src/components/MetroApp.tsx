@@ -105,6 +105,11 @@ export default function MetroApp() {
   }, []);
   useExclusive('route', open.route, () => show('route', false));
   useExclusive('layers', open.layers, () => show('layers', false));
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') show('layers', false); };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const resetAll = () => { setTheme(DEFAULT_THEME); changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false, avoidWalks: false })); };
   const avoidance = {
     excluded,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Marker, Popup } from 'react-leaflet';
 import { db } from '@/lib/social';
 import { load } from '@/lib/storage';
+import { onSync } from '@/lib/sync';
 import { overlap, progress } from '@/lib/progress';
 import { stations } from '@/data/stations';
 
@@ -25,12 +26,12 @@ export default function FriendPins() {
     setPins((r.data ?? []).filter((x) => !(x.user_id === me && x.paused)).flatMap((ride) => {
       const now = progress(ride);
       const own = r.data?.find((x) => x.user_id === me);
-      const match = own && ride.user_id !== me ? overlap(progress(own).path, now.path) : '';
+      const match = own && ride.user_id !== me ? overlap(own, ride) : '';
       const change = now.change ? `, changes in ~${now.change.mins} min` : '';
       const seen = Math.round((Date.now() - Date.parse(ride.updated_at)) / 60000);
       const s = stations.find((x) => x.id === (ride.last_station ?? now.at));
       const user = p.data?.find((x) => x.id === ride.user_id);
-      return s ? [{ station: s.id, id: ride.user_id, who: ride.user_id === me ? 'You' : `${user?.name || user?.handle || 'Friend'}${match && ` · ${match}`}`, icon: icon(user?.avatar_url, user?.name || user?.handle || '?', !!ride.last_station && seen > 10), lat: s.lat, lng: s.lng, text: ride.last_station ? `Last seen near ${s.name} · ${seen}m ago, ~${now.eta} min left${change}` : `Estimated near ${s.name}, ~${now.eta} min left${change}` }] : [];
+      return s ? [{ station: s.id, id: ride.user_id, who: ride.user_id === me ? 'You' : `${user?.name || user?.handle || 'Friend'}${match && ` · ${match}`}`, icon: icon(user?.avatar_url, user?.name || user?.handle || '?', !!ride.last_station && seen > 10), lat: s.lat, lng: s.lng, text: ride.last_station ? `Last seen near ${s.name} · ${seen}m ago, ~${now.eta} min left${change}` : `At ${s.name}, ~${now.eta} min left${change}` }] : [];
     }));
   }, []);
   useEffect(() => {
@@ -39,7 +40,12 @@ export default function FriendPins() {
     const ch = db.channel('mc-pins').on('postgres_changes', { event: '*', schema: 'public', table: 'rides' }, refresh).subscribe();
     const timer = setInterval(refresh, 30000);
     addEventListener('mc-pins', refresh);
-    return () => { clearInterval(timer); removeEventListener('mc-pins', refresh); db!.removeChannel(ch); };
+    const off = onSync(refresh);
+    return () => { off(); clearInterval(timer); removeEventListener('mc-pins', refresh); db!.removeChannel(ch); };
   }, [refresh]);
-  return <>{pins.map((p) => <Marker key={p.id} position={[p.lat, p.lng]} icon={p.icon}><Popup><b>{p.who}</b><br />{p.text}<br /><button type="button" onClick={() => dispatchEvent(new CustomEvent('mc-select', { detail: p.station }))}>Station options</button></Popup></Marker>)}</>;
+  return <>{pins.map((p) => {
+    const group = pins.filter((q) => q.station === p.station), shift = (group.indexOf(p) - (group.length - 1) / 2) * 30;
+    const o = p.icon.options, fanned = L.divIcon({ ...o, iconAnchor: [18 - shift, 46], popupAnchor: [shift, -46] });
+    return <Marker key={p.id} position={[p.lat, p.lng]} icon={fanned}><Popup><b>{p.who}</b><br />{p.text}<br /><button type="button" onClick={() => dispatchEvent(new CustomEvent('mc-select', { detail: p.station }))}>Station options</button></Popup></Marker>;
+  })}</>;
 }

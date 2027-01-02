@@ -116,3 +116,5 @@ html, body { overscroll-behavior: none; }
 @media (max-width: 767px) {
   body:has([data-sheet][data-open='true'], [data-open='true'] [role='dialog'], [role='dialog'][aria-label='Account']) .friends-pill { display: none; }
 }
+.friends-card, .friends-card * { scrollbar-width: none; }
+.friends-card *::-webkit-scrollbar { display: none; }

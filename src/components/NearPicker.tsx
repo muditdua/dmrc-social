@@ -1,14 +1,13 @@
 'use client';
 import { useState } from 'react';
 import StationPicker from './StationPicker';
-import { edges } from '@/data/edges';
+import { plan } from '@/lib/progress';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
-import { findRoute } from '@/lib/dijkstra';
 
-export default function NearPicker({ origin, dest, value, onPick, prefs }: { prefs?: Parameters<typeof findRoute>[3] | null; origin: string; dest: string; value: string | null; onPick: (id: string) => void }) {
+export default function NearPicker({ origin, dest, value, onPick, prefs }: { prefs?: Parameters<typeof plan>[2]; origin: string; dest: string; value: string | null; onPick: (id: string) => void }) {
   const [line, setLine] = useState('');
-  const hops = findRoute(edges.filter((e) => e.status === 'operational'), origin, dest, prefs ?? undefined) ?? [];
+  const hops = plan(origin, dest, prefs);
   const ids = [...new Set(hops.map((h) => h.edge.lineId))].filter((id) => id !== 'walk');
   if (!ids.length) return <><p className="opacity-60">Choose a route to narrow this list.</p><StationPicker single label="I’m near" stations={stations.filter((s) => s.status === 'operational')} selected={value ? [value] : []} onPick={onPick} /></>;
   const current = ids.length === 1 ? ids[0] : ids.find((id) => id === line);
