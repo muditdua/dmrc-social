@@ -2,7 +2,8 @@
 import FriendPins from './FriendPins';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Maximize } from 'lucide-react';
+import { load, save } from '@/lib/storage';
+import { Compass, Maximize } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CircleMarker, Marker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { lines } from '@/data/lines';
@@ -122,7 +123,9 @@ const Markers = memo(function Markers({ layers, angle, route, onSelect, dimOpaci
     return { onRoute: new Set(route?.flatMap((h) => [h.from, h.to])), keyIds: new Set(stops ? [stops.start, stops.end, ...stops.changes] : []) };
   }, [route]);
   const [zoom, setZoom] = useState(12);
-  useMapEvents({ zoomend: (e) => setZoom(e.target.getZoom()), click: () => onSelect('') });
+  const map = useMap();
+  const [view, setView] = useState(() => map.getBounds().pad(0.3));
+  useMapEvents({ zoomend: (e) => setZoom(e.target.getZoom()), moveend: () => setView(map.getBounds().pad(0.3)), resize: () => setView(map.getBounds().pad(0.3)), click: () => onSelect('') });
   const visible = useMemo(() => stations.filter((s) => isVisible(s, layers)), [layers]);
   const labelled = useMemo(() => {
     const wanted = visible.filter((s) =>
@@ -136,7 +139,7 @@ const Markers = memo(function Markers({ layers, angle, route, onSelect, dimOpaci
   return visible.map((s) => (
     <StationMarker dimOpacity={dimOpacity} key={s.id} s={s} color={lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color}
       dim={!!route && !onRoute.has(s.id)} dark={layers.dark} small={zoom < 13}
-      labelled={labelled.has(s.id) && !keyIds.has(s.id)} onSelect={onSelect} />
+      labelled={labelled.has(s.id) && !keyIds.has(s.id) && view.contains([s.lat, s.lng])} onSelect={onSelect} />
   ));
 });
 
@@ -164,6 +167,13 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
   const t = tiles(layers.dark);
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
   const [angle, setAngle] = useState(0);
+  const saveBearing = useRef(false);
+  useEffect(() => setAngle(load('mc-map-bearing', 0)), []);
+  useEffect(() => {
+    if (!saveBearing.current) { saveBearing.current = true; return; }
+    const t = setTimeout(() => save('mc-map-bearing', ((angle % 360) + 360) % 360), 300);
+    return () => clearTimeout(t);
+  }, [angle]);
   const [fit, setFit] = useState(0);
   // Two-finger twist. Applied on release, and only past 15°, so pinch zoom is left alone.
   useEffect(() => {
@@ -227,9 +237,7 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
     <button className="panel absolute right-3 top-16 z-[900] p-2 max-md:top-20" aria-label="Fit whole network" title="Fit whole network"
       onClick={() => { setAngle(Math.round(angle / 360) * 360); setFit(fit + 1); }}><Maximize size={18} /></button>
     {shown !== 0 && (
-      <button className="panel absolute right-3 top-28 z-[900] max-md:top-32 px-3 py-2 text-sm" onClick={() => setAngle(Math.round(angle / 360) * 360)}>
-        {shown}° · Reset rotation (0°)
-      </button>
+      <button className="panel absolute right-3 top-28 z-[900] max-md:top-32 p-2.5" aria-label="Reset bearing to north" title="Reset bearing to north" onClick={() => setAngle(Math.round(angle / 360) * 360)}><Compass size={18} style={{ rotate: `${angle}deg` }} /></button>
     )}
     {layers.basemap && <div className="panel absolute bottom-0 right-0 z-[900] px-1 text-[10px]" dangerouslySetInnerHTML={{ __html: t.attribution }} />}
     </div>

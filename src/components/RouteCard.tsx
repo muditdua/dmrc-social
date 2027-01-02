@@ -1,5 +1,5 @@
 'use client';
-import { Star, X } from 'lucide-react';
+import { Minus, Star, X } from 'lucide-react';
 import { Fragment, useState, type CSSProperties } from 'react';
 import { edges } from '@/data/edges';
 import { lines } from '@/data/lines';
@@ -77,6 +77,7 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
             <h2 className="line-clamp-2 text-[15px] font-semibold leading-tight" title={`${name(query.from)} → ${name(query.to)}`}>{name(query.from)} → {name(query.to)}</h2>
             <p className="truncate"><span className="text-white/55">About </span><span className="font-bold tabular-nums text-white">{stats.minutes} min</span><span className="text-white/55"> · {changeCount(stats.changes.length)}</span></p>
           </div>
+          <button type="button" className="hidden shrink-0 rounded-full p-1.5 md:block" aria-label="Collapse route card" title="Collapse" onClick={() => dispatchEvent(new Event('mc-collapse'))}><Minus size={18} /></button>
           <button type="button" className="shrink-0 rounded-full p-1.5" aria-label="Close route" title="Close route" onClick={() => onChange({ ...query, from: '', to: '' })}><X size={18} /></button>
         </div>
         <div className="grid h-8 grid-cols-2 gap-1 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:whitespace-nowrap [&>button]:text-xs">

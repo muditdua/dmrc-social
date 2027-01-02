@@ -12,7 +12,7 @@ import { stations } from '@/data/stations';
 function icon(url: string | null | undefined, name: string, stale: boolean) {
   const el = document.createElement(url ? 'img' : 'div');
   if (el instanceof HTMLImageElement) { el.src = url!; el.alt = name; } else el.textContent = name.slice(0, 1).toUpperCase();
-  el.style.cssText = `width:36px;height:36px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#1f2937;color:#fff;font-weight:700;border:3px solid ${stale ? '#9ca3af' : '#22c55e'};opacity:${stale ? 0.7 : 1}`;
+  el.style.cssText = `rotate:var(--counter, 0deg);width:36px;height:36px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#1f2937;color:#fff;font-weight:700;border:3px solid ${stale ? '#9ca3af' : '#22c55e'};opacity:${stale ? 0.7 : 1}`;
   return L.divIcon({ html: el, className: '', iconSize: [36, 36], iconAnchor: [18, 46], popupAnchor: [0, -46] });
 }
 type Pin = { station: string; icon: L.DivIcon; id: string; who: string; lat: number; lng: number; text: string };

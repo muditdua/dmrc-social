@@ -118,3 +118,7 @@ html, body { overscroll-behavior: none; }
 }
 .friends-card, .friends-card * { scrollbar-width: none; }
 .friends-card *::-webkit-scrollbar { display: none; }
+/* v2.9: drop per-label transitions and the SVG blur, which repaint during zoom and rotate. */
+.map-spin, .label { transition: none; }
+.route-halo { filter: none !important; }
+.map-spin .leaflet-popup-content { rotate: var(--counter); }
