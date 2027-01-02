@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { load, save } from '@/lib/storage';
 
 // Cards move with CSS `translate`, so their markup and internal layout stay untouched.
-const CARDS = ['planner-sheet', 'route-card', 'friends-card'];
+const CARDS = ['planner-sheet', 'route-card'];
 export default function DragCards() {
   useEffect(() => {
     let pos = load<Record<string, { x: number; y: number }>>('mc-card-pos', {});

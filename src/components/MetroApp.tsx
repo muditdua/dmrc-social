@@ -105,6 +105,12 @@ export default function MetroApp() {
     return () => removeEventListener('mc-select', pick);
   }, []);
   useExclusive('route', open.route, () => show('route', false));
+  useEffect(() => {
+    if (!open.layers) return;
+    const away = (e: PointerEvent) => { const t = e.target as Element; if (t.closest('main') && !t.closest('.layers-sheet, [aria-expanded]')) show('layers', false); };
+    addEventListener('pointerdown', away, true);
+    return () => removeEventListener('pointerdown', away, true);
+  }, [open.layers]); // eslint-disable-line react-hooks/exhaustive-deps
   useExclusive('layers', open.layers, () => show('layers', false));
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') show('layers', false); };

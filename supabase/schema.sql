@@ -177,3 +177,8 @@ do $$ declare t text; begin foreach t in array array['profiles','friendships','b
  execute format('drop policy if exists mfa on %I',t);
  execute format('create policy mfa on %I as restrictive for all to authenticated using(mc_aal_ok()) with check(mc_aal_ok())',t);
 end loop; end $$;
+
+-- v2.14: tags are 4 to 6 characters
+alter table profiles drop constraint if exists profiles_tag_check;
+update profiles set tag=null where length(tag)<4;
+alter table profiles add constraint profiles_tag_check check(tag ~ '^[A-Z0-9]{4,6}$');

@@ -254,10 +254,10 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
       <FitNetwork tick={fit} layers={layers} />
     </MapContainer>
     </div>
-    <button className="panel absolute right-3 top-28 z-[900] p-2 max-md:top-32" aria-label="Fit whole network" title="Fit whole network"
+    <button className="panel absolute right-3 top-16 z-[900] p-2 max-md:top-20" aria-label="Fit whole network" title="Fit whole network"
       onClick={() => { setAngle(Math.round(angle / 360) * 360); setFit(fit + 1); }}><Maximize size={18} /></button>
     {shown !== 0 && (
-      <button className="panel absolute right-3 top-40 z-[900] max-md:top-44 p-2.5" aria-label="Reset bearing to north" title="Reset bearing to north" onClick={() => setAngle(Math.round(angle / 360) * 360)}><Compass size={18} style={{ rotate: `${angle}deg` }} /></button>
+      <button className="panel absolute right-3 top-28 z-[900] max-md:top-32 p-2.5" aria-label="Reset bearing to north" title="Reset bearing to north" onClick={() => setAngle(Math.round(angle / 360) * 360)}><Compass size={18} style={{ rotate: `${angle}deg` }} /></button>
     )}
     {layers.basemap && <div className="panel absolute bottom-0 right-0 z-[900] px-1 text-[10px]" dangerouslySetInnerHTML={{ __html: t.attribution }} />}
     </div>

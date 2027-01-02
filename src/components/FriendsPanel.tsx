@@ -152,7 +152,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return () => removeEventListener('pointerdown', away, true);
   }, [shown]);
 
-  if (!shown) return <button className="panel friends-pill absolute right-3 top-16 z-[900] px-3 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
+  if (!shown) return <button className="panel friends-pill absolute right-[11.5rem] top-3 z-[900] px-3 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
     <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
       <header data-drag className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
       : <>
         <div className="flex gap-1">{(['Live', 'Friends'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`flex-1 ${chip(tab === t)}`} onClick={() => { setTab(t); setMsg(''); }}>{t}</button>)}</div>
         {tab === 'Live' ? <>
-          <div className={card}>
+          <div className={`${card} ${mine ? '' : 'mc-share'}`}>
             {mine ? <>
               <div className="flex items-center justify-between gap-3"><b className="min-w-0">{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b><button type="button" aria-pressed={snap} className={`shrink-0 ${chip(snap)}`} onClick={() => snapTo(!snap)}>Auto-snap GPS: {snap ? 'On' : 'Off'}</button></div>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Near lift', 'Exit side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>

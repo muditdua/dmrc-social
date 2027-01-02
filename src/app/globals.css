@@ -123,3 +123,22 @@ html, body { overscroll-behavior: none; }
 .route-halo { filter: none !important; }
 .map-spin .leaflet-popup-content { rotate: var(--counter); }
 body:has(.layers-sheet[data-open='true'], .settings-box[data-open='true'], [role='dialog'][aria-label='Account']) .friends-pill { display: none; }
+/* v2.13.1: toggles, centred modals, cards */
+input[type='checkbox'] { appearance: none; position: relative; flex: none; width: 2.25rem; height: 1.25rem; border-radius: 99px; background: #52525b; cursor: pointer; }
+input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 99px; background: #fff; }
+input[type='checkbox']:checked { background: #2563eb; }
+input[type='checkbox']:checked::after { translate: 1rem; }
+.layers-sheet label > input[type='checkbox'] { order: 9; margin-left: auto; }
+.layers-sheet[data-open='true'], .friends-card { scrollbar-width: none; height: calc(100dvh - env(safe-area-inset-top, 0px) - 1rem) !important; max-height: none !important; }
+.mc-account form, .mc-card, [data-tab='privacy'] label { border: 1px solid rgb(255 255 255 / .1); background: rgb(255 255 255 / .04); border-radius: .75rem; padding: .75rem; }
+.mc-account form button:last-child:not([type]) { background: #2563eb; color: #fff; }
+@media (min-width: 768px) {
+  .layers-sheet[data-open='true'], .friends-card { position: fixed !important; inset: 0 !important; margin: auto !important; width: min(57rem, 92vw) !important; height: min(36rem, 88dvh) !important; translate: none !important; transform: none !important; border-radius: 1rem !important; z-index: 1250 !important; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .6); }
+  .layers-cols { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+  .layers-cols > div:first-child > div:last-child { grid-template-columns: 1fr 1fr !important; }
+  .mc-share { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; align-content: start; }
+  .mc-share > * { grid-column: 1; }
+  .mc-share > fieldset { grid-column: 2; grid-row: 1 / span 6; }
+  .mc-account nav button + button::before { content: '|'; opacity: .25; margin-right: .6rem; }
+  [data-tab='themes'] > div { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+}

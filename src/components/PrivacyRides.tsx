@@ -26,9 +26,9 @@ export default function PrivacyRides() {
   };
   return (
     <div className="space-y-2">
-      {uid ? <button type="button" className="field" aria-pressed={email} onClick={toggle}>Requests by my email: {email ? 'On' : 'Off'}</button> : <p>Sign in to change who can send you requests.</p>}
-      <button type="button" className="field" aria-pressed={prefs.ghost} onClick={() => prefer({ ...prefs, ghost: !prefs.ghost })}>Start rides in Ghost mode: {prefs.ghost ? 'On' : 'Off'}</button>
-      <select aria-label="Default ride duration" className="field" value={prefs.mins} onChange={(e) => prefer({ ...prefs, mins: +e.target.value })}>{[30, 60, 120, 240].map((m) => <option key={m} value={m}>Default ride: {m} minutes</option>)}</select>
+      {uid ? <label className="flex items-center justify-between gap-3">Requests by my email<input type="checkbox" role="switch" checked={email} onChange={toggle} /></label> : <p>Sign in to change who can send you requests.</p>}
+      <label className="flex items-center justify-between gap-3">Start rides in Ghost mode<input type="checkbox" role="switch" checked={prefs.ghost} onChange={() => prefer({ ...prefs, ghost: !prefs.ghost })} /></label>
+      <div className="mc-card flex flex-wrap items-center justify-between gap-2">Default ride duration<div className="flex gap-1">{([[30, '30m'], [60, '60m'], [120, '2h'], [240, '4h']] as const).map(([m, text]) => <button type="button" key={m} aria-pressed={prefs.mins === m} className={`rounded-full px-3 py-1 ${prefs.mins === m ? 'bg-blue-600 text-white' : 'border border-current/25'}`} onClick={() => prefer({ ...prefs, mins: m })}>{text}</button>)}</div></div>
       {msg && <p role="status">{msg}</p>}
     </div>
   );

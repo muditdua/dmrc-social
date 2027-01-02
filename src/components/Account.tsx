@@ -108,15 +108,15 @@ export default function Account() {
     ? <img src={me.avatar_url} alt="" className="size-full rounded-full object-cover" />
     : <b className="flex size-full items-center justify-center rounded-full" style={{ background: me?.avatar_color ?? undefined }}>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
   return (<>
-    <button ref={trigger} className="panel absolute right-[7.5rem] top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
+    <button ref={trigger} className="panel absolute right-3 top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
     {open && <div className="fixed inset-0 z-[1250] flex items-center justify-center bg-black/60 backdrop-blur-sm md:p-6">
-    <div ref={box} role="dialog" aria-modal="true" aria-label="Account" className="panel flex h-full w-full flex-col gap-3 p-4 text-sm md:h-[min(40rem,90dvh)] md:max-w-4xl md:!rounded-2xl">
+    <div ref={box} role="dialog" aria-modal="true" aria-label="Account" className="mc-account panel flex h-full w-full flex-col gap-3 p-4 text-sm md:h-[min(40rem,90dvh)] md:max-w-4xl md:!rounded-2xl">
       <header className="flex items-start justify-between"><div><b className="text-xl">Account</b><p className="opacity-60">Manage your profile and settings</p></div><button className="px-2 text-xl" aria-label="Close" onClick={() => setOpen(false)}>×</button></header>
       <nav className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none]">{tabs.map(([key, label]) => <button type="button" key={key} aria-current={tab === key} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 md:rounded-none md:border-b-2 ${tab === key ? 'bg-white/10 md:border-current md:bg-transparent' : 'opacity-60 md:border-transparent'}`} onClick={() => setTab(key)}>{label}</button>)}</nav>
       <div className="min-h-0 flex-1 overflow-y-auto">
       {msg && <p role="status">{msg}</p>}
       {mfa ? <Security gate={() => { setMfa(false); location.reload(); }} />
-      : tab !== 'profile' && tab !== 'security' ? <div ref={slot} />
+      : tab !== 'profile' && tab !== 'security' ? <div ref={slot} data-tab={tab} />
       : tab === 'security' && uid ? <Security />
       : !uid ? <SignIn />
       : !me ? <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); const handle = String(new FormData(e.currentTarget).get('handle')); done((await db!.from('profiles').insert({ id: uid, handle })).error); }}>
@@ -145,7 +145,8 @@ export default function Account() {
         <form key={me.handle + me.name + me.tag} onSubmit={submit} onChange={() => setDirty(true)} className="space-y-2">
           <input name="name" aria-label="Display name" placeholder="Display name" autoComplete="off" maxLength={30} defaultValue={me.name ?? ''} className="field" />
           <input name="handle" aria-label="Handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" defaultValue={me.handle} className="field" />
-          <input name="tag" aria-label="Custom tag" placeholder="Tag (up to 6 letters or digits)" autoComplete="off" maxLength={6} pattern="[A-Z0-9]{1,6}" defaultValue={me.tag ?? ''} onInput={(e) => { e.currentTarget.value = e.currentTarget.value.toUpperCase(); }} className="field" />
+          <input name="tag" aria-label="Custom tag" placeholder="Custom tag" autoComplete="off" minLength={4} maxLength={6} pattern="[A-Z0-9]{4,6}" defaultValue={me.tag ?? ''} onInput={(e) => { e.currentTarget.value = e.currentTarget.value.toUpperCase(); }} className="field" />
+          <p className="text-xs opacity-60">4–6 letters or numbers, auto-uppercase</p>
           {(draft || dirty || removed || color) && <p className="text-amber-400">Unsaved changes</p>}
           <button className="field">Save profile</button>
         </form>

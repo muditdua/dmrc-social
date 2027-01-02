@@ -1,4 +1,5 @@
 'use client';
+import { lines } from '@/data/lines';
 import PrivacyRides from './PrivacyRides';
 import { Settings, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -15,12 +16,19 @@ const walked = new Set(edges.filter((e) => e.lineId === 'walk').flatMap((e) => [
 const hubs = stations.filter((s) => s.status === 'operational' && (s.isInterchange || walked.has(s.id)));
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? id;
 
+function chipStyle(id: string) {
+  const colors = (stations.find((x) => x.id === id)?.lineIds ?? []).map((l) => lines.find((y) => y.id === l)?.color).filter(Boolean) as string[];
+  if (!colors.length) return undefined;
+  const band = colors.flatMap((c, i) => [`${c} ${(i * 100) / colors.length}%`, `${c} ${((i + 1) * 100) / colors.length}%`]).join();
+  return { border: '2px solid transparent', background: `linear-gradient(#15181d,#15181d) padding-box, linear-gradient(90deg,${band}) border-box`, color: '#fff' };
+}
+
 function StationList({ label, ids, onChange }: { label: string; ids: string[]; onChange: (ids: string[]) => void }) {
   return (
     <>
       <div className="flex flex-wrap gap-1">
         {ids.map((id) => (
-          <button key={id} type="button" className="rounded-full border border-current/30 px-2 py-1 text-xs" aria-label={`Remove ${name(id)}`} onClick={() => onChange(ids.filter((x) => x !== id))}>{name(id)} ×</button>
+          <button key={id} type="button" className="rounded-full border border-current/30 px-2 py-1 text-xs" style={chipStyle(id)} aria-label={`Remove ${name(id)}`} onClick={() => onChange(ids.filter((x) => x !== id))}>{name(id)} ×</button>
         ))}
         {!ids.length && <span className="opacity-70">None</span>}
       </div>
