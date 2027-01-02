@@ -157,5 +157,6 @@
  "socialClone": "Standalone clone. /friends + supabase/schema.sql: Google sign-in, handles, friends, block, expiring ride share. Keys prefixed mc-. Not built: GPS presence, overlap/interchange nudges, guest link, split fare, profile settings, pause.",
  "uiV3": "DragCards.tsx moves planner, route and friends cards (desktop only, mc-card-pos, mc-card-lock; lock/reset in Settings). Friends card: Live/Friends tabs, no prompts. /friends redirects to /?friends=1. No schema change in v3; SQL is in schema.sql. Untested in a browser.",
  "v21": "Run only supabase/schema.sql (re-runnable, includes former v2.sql and delete_account RPC). Fixed shared input state, wait cursor, drag lag causes. Deferred: map live pins, avatar upload, ride default preferences. SQL and UI untested live.",
- "v22": "Account.tsx (avatar, profile, share defaults, delete), FriendPins.tsx, circles table, lib/social.ts. Re-run supabase/schema.sql. Deferred: crowd aggregation, guest links, line colour presets. Untested in browser and against Supabase."
+ "v22": "Account.tsx (avatar, profile, share defaults, delete), FriendPins.tsx, circles table, lib/social.ts. Re-run supabase/schema.sql. Deferred: crowd aggregation, guest links, line colour presets. Untested in browser and against Supabase.",
+ "v23": "Handle setup in Account, avatar pins incl. self, avatars in Friends card, NearPicker (route-scoped), PinsToggle in Layers and Friends. No schema change. Deferred: line colour presets, optimistic rollback, crowd reports, guest links, Account button overlap not verified."
 }

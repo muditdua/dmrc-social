@@ -59,7 +59,10 @@ export default function Account() {
       <b>Account</b>
       {msg && <p role="status">{msg}</p>}
       {!uid ? <button className="field" onClick={() => db!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/friends` } })}>Sign in with Google</button>
-      : !me ? <p>Choose a handle in the Friends card first.</p>
+      : !me ? <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); const handle = String(new FormData(e.currentTarget).get('handle')); done((await db!.from('profiles').insert({ id: uid, handle })).error); }}>
+          <input name="handle" aria-label="Choose a handle" placeholder="Choose a handle (a-z, 0-9, _)" autoComplete="off" required pattern="[a-z0-9_]{3,20}" className="field" />
+          <button className="field">Save handle</button>
+        </form>
       : <>
         <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
         <form key={me.handle + me.name} onSubmit={submit} className="space-y-2">

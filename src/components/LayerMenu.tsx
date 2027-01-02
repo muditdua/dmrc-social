@@ -1,4 +1,5 @@
 'use client';
+import PinsToggle from './PinsToggle';
 import { Layers as Icon } from 'lucide-react';
 import { lines } from '@/data/lines';
 import type { LineId, Status } from '@/data/types';
@@ -45,6 +46,7 @@ export default function LayerMenu({ value, onChange, onReset, open, setOpen }: P
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="panel pointer-events-auto flex items-center gap-2 px-3 py-2"><Icon size={18} /> Layers</button>
         <div data-sheet data-open={open} className="panel sheet drawer layers-sheet text-sm md:max-h-[75dvh] md:w-64">
           <Grabber onClose={() => setOpen(false)} />
+          <PinsToggle />
           <div className="flex items-center justify-between"><b>Status</b><button className="rounded-full px-2 md:hidden" aria-label="Close layers" onClick={() => setOpen(false)}>✕</button></div>
           <div className="grid grid-cols-2 gap-x-3 md:grid-cols-1">
             <Check text="Operational" on={value.status.operational} set={(v) => group('status', 'operational', v)} />

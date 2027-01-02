@@ -2,14 +2,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { db as client } from '@/lib/social';
-import { load, save } from '@/lib/storage';
+import { load } from '@/lib/storage';
+import Face from './Face';
+import NearPicker from './NearPicker';
+import PinsToggle from './PinsToggle';
 import StationPicker from './StationPicker';
 import { stations } from '@/data/stations';
 import { edges } from '@/data/edges';
 import { findRoute } from '@/lib/dijkstra';
 
 const db = client;
-type Profile = { id: string; handle: string; name: string | null };
+type Profile = { id: string; handle: string; name: string | null; avatar_url: string | null };
 type Link = { a: string; b: string; status: string };
 type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null };
 let lastTap = 0;
@@ -95,9 +98,10 @@ export default function FriendsPanel({ from = '', to = '' }) {
   const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
     setBusy(true);
     const { error } = await q;
-    setBusy(false); setMsg(error?.message ?? ''); await refresh();
+    setBusy(false); setMsg(error?.message ?? ''); await refresh(); dispatchEvent(new Event('mc-pins'));
     return !error;
   };
+  const face = (id: string) => people.find((x) => x.id === id)?.avatar_url;
   const who = (id: string) => { const p = people.find((x) => x.id === id); return p?.name || p?.handle || 'Friend'; };
   const profile = people.find((p) => p.id === me);
   const mine = rides.find((r) => r.user_id === me);
@@ -131,7 +135,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
               <div className="flex gap-1"><button disabled={busy} className={chip(mine.paused)} onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button><button disabled={busy} className={chip(false)} onClick={() => run(db.from('rides').delete().eq('user_id', me))}>Stop</button></div>
               <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Pink Line side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t, updated_at: stamp() })}>{t}</button>)}</div>
               <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v, updated_at: stamp() })} />
-              <StationPicker single label="I’m near" stations={live} selected={mine.last_station ? [mine.last_station] : []} onPick={(id) => { if (!tooSoon()) patch({ last_station: id, updated_at: stamp() }); }} />
+              <NearPicker origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else patch({ last_station: id, updated_at: stamp() }); }} />
             </> : <>
               <b>Share my ride (off)</b>
               <StationPicker single label="From" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
@@ -141,7 +145,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
               <fieldset className="space-y-1">
                 <legend>Share with ({viewers.length}/10)</legend>
                 {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
-                <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><b className="mr-1">{who(id).slice(0, 1).toUpperCase()}</b>{who(id)}</button>)}</div>
+                <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><Face url={face(id)} name={who(id)} />{who(id)}</button>)}</div>
                 <div className="flex flex-wrap items-center gap-1">{circles.map((c) => <button type="button" key={c.id} className={chip(circle === c.id)} onClick={() => { setCircle(c.id); setViewers(c.members.filter((m) => friends.includes(m)).slice(0, 10)); }}>{c.name}</button>)}<button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>All friends</button><button type="button" className="underline" onClick={() => { setViewers([]); setCircle(''); }}>Clear</button></div>
                 <details><summary className="cursor-pointer">Manage circles</summary>
                   <div className="space-y-2 pt-2">
@@ -160,7 +164,7 @@ export default function FriendsPanel({ from = '', to = '' }) {
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
           {others.map((r) => { const a = about(r, myRoute); return (
             <div key={r.user_id} className={card}>
-              <b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> Might cross paths</span>}
+              <Face url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> Might cross paths</span>}
               <p>{station(r.origin)} to {station(r.dest)}, ~{a.eta} min left (estimate)</p>
               {a.change && <p>{a.change}</p>}
               {r.last_station && <p>Last seen near {station(r.last_station)} · {mins(r.updated_at)}m ago{mins(r.updated_at) > 10 && ' (stale)'}</p>}
@@ -171,13 +175,13 @@ export default function FriendsPanel({ from = '', to = '' }) {
           {!links.length && <p className="opacity-60">Add a friend by their handle.</p>}
           {links.map((l) => { const o = l.a === me ? l.b : l.a, pair = { a: l.a, b: l.b }, remove = () => run(db.from('friendships').delete().match(pair)); return (
             <div key={o} className="flex items-center gap-2">
-              <span className="flex-1 truncate">{who(o)}{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
+              <span className="flex-1 truncate"><Face url={face(o)} name={who(o)} />{who(o)}{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
               {l.status === 'pending' && l.b === me && <><button className={chip(true)} onClick={() => run(db.from('friendships').update({ status: 'accepted' }).match(pair))}>Accept</button><button className={chip(false)} onClick={remove}>Decline</button></>}
               <details className="relative"><summary className="cursor-pointer list-none px-2">⋯</summary><div className="flex gap-1"><button className={chip(false)} onClick={remove}>Remove</button><button className={chip(false)} onClick={async () => { if (await run(db.from('blocks').insert({ blocked: o }))) remove(); }}>Block</button></div></details>
             </div>); })}
           {blocked.length > 0 && <details><summary className="cursor-pointer">Blocked ({blocked.length})</summary>{blocked.map((id) => <div key={id} className="flex justify-between py-1"><span>{who(id)}</span><button className="underline" onClick={() => run(db.from('blocks').delete().eq('blocked', id))}>Unblock</button></div>)}</details>}
         </>}
-        <label className="flex gap-2"><input type="checkbox" defaultChecked={load('mc-pins', true)} onChange={(e) => { save('mc-pins', e.target.checked); dispatchEvent(new Event('mc-pins')); }} /> Show friends on map</label>
+        <PinsToggle />
       </>}
       </div>
     </aside>
