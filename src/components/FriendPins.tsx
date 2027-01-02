@@ -4,9 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Marker, Popup } from 'react-leaflet';
 import { db } from '@/lib/social';
 import { load } from '@/lib/storage';
-import { edges } from '@/data/edges';
+import { progress } from '@/lib/progress';
 import { stations } from '@/data/stations';
-import { findRoute } from '@/lib/dijkstra';
 
 // Built as DOM nodes so names and URLs are never parsed as HTML.
 function icon(url: string | null | undefined, name: string, stale: boolean) {
@@ -24,18 +23,12 @@ export default function FriendPins() {
     if (!me) return setPins([]);
     const [r, p] = await Promise.all([db.from('rides').select().gt('expires_at', new Date().toISOString()), db.from('profiles').select('id,handle,name,avatar_url')]);
     setPins((r.data ?? []).filter((x) => !(x.user_id === me && x.paused)).flatMap((ride) => {
-      const hops = findRoute(edges.filter((e) => e.status === 'operational'), ride.origin, ride.dest) ?? [];
-      const elapsed = (Date.now() - Date.parse(ride.started_at)) / 60000;
-      let t = 0, at: string = ride.origin, change = '';
-      for (let i = 0; i < hops.length; i++) {
-        if (i && !change && t >= elapsed && hops[i].edge.lineId !== hops[i - 1].edge.lineId) change = `, changes in ~${Math.round(t - elapsed)} min`;
-        t += hops[i].edge.timeMinutes;
-        if (t <= elapsed) at = hops[i].to;
-      }
+      const now = progress(ride);
+      const change = now.change ? `, changes in ~${now.change.mins} min` : '';
       const seen = Math.round((Date.now() - Date.parse(ride.updated_at)) / 60000);
-      const s = stations.find((x) => x.id === (ride.last_station ?? at));
+      const s = stations.find((x) => x.id === (ride.last_station ?? now.at));
       const user = p.data?.find((x) => x.id === ride.user_id);
-      return s ? [{ id: ride.user_id, who: ride.user_id === me ? 'You' : user?.name || user?.handle || 'Friend', icon: icon(user?.avatar_url, user?.name || user?.handle || '?', !!ride.last_station && seen > 10), lat: s.lat, lng: s.lng, text: ride.last_station ? `Last seen near ${s.name} · ${seen}m ago` : `Estimated near ${s.name}, ~${Math.max(0, Math.round(t - elapsed))} min left${change}` }] : [];
+      return s ? [{ id: ride.user_id, who: ride.user_id === me ? 'You' : user?.name || user?.handle || 'Friend', icon: icon(user?.avatar_url, user?.name || user?.handle || '?', !!ride.last_station && seen > 10), lat: s.lat, lng: s.lng, text: ride.last_station ? `Last seen near ${s.name} · ${seen}m ago, ~${now.eta} min left${change}` : `Estimated near ${s.name}, ~${now.eta} min left${change}` }] : [];
     }));
   }, []);
   useEffect(() => {

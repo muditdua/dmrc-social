@@ -113,3 +113,6 @@ html, body { overscroll-behavior: none; }
   .mc-unlocked :is(.planner-sheet, .route-card, .friends-card)::before { content: ''; position: absolute; top: 4px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 4px; background: currentColor; opacity: .35; cursor: grab; }
   .mc-unlocked [data-drag] { cursor: grab; }
 }
+@media (max-width: 767px) {
+  body:has([data-sheet][data-open='true'], [data-open='true'] [role='dialog'], [role='dialog'][aria-label='Account']) .friends-pill { display: none; }
+}

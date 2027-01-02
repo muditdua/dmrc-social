@@ -2,10 +2,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { db as client } from '@/lib/social';
-import { load } from '@/lib/storage';
 import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
+import { createPortal } from 'react-dom';
+import { progress } from '@/lib/progress';
+import { useAutoSnap } from '@/lib/useAutoSnap';
+import { load, save } from '@/lib/storage';
 import StationPicker from './StationPicker';
 import { stations } from '@/data/stations';
 import { edges } from '@/data/edges';
@@ -25,16 +28,9 @@ const path = (a: string, b: string) => (a && b && a !== b ? findRoute(open_, a, 
 const mins = (t: string) => Math.round((Date.now() - Date.parse(t)) / 60000);
 
 function about(r: Ride, mine: ReturnType<typeof path>) {
-  const hops = path(r.origin, r.dest);
-  const used = new Set(mine.flatMap((h) => [h.from, h.to]));
-  let t = 0, change = '';
-  for (let i = 1; i < hops.length; i++) {
-    t += hops[i - 1].edge.timeMinutes;
-    const wait = Math.round(t - mins(r.started_at));
-    if (!change && wait >= 0 && hops[i].edge.lineId !== hops[i - 1].edge.lineId) change = `Switching at ${station(hops[i].from)} in ~${wait} min${HEAVY.includes(station(hops[i].from)) ? ' (busy interchange)' : ''}`;
-  }
-  const total = hops.reduce((n, h) => n + h.edge.timeMinutes, 0);
-  return { change, eta: Math.max(0, Math.round(total - mins(r.started_at))), cross: hops.some((h) => used.has(h.from) || used.has(h.to)) };
+  const p = progress(r), used = new Set(mine.flatMap((h) => [h.from, h.to]));
+  const change = p.change ? `Switching at ${station(p.change.station)} in ~${p.change.mins} min${HEAVY.includes(station(p.change.station)) ? ' (busy interchange)' : ''}` : '';
+  return { change, eta: p.eta, cross: p.hops.some((h) => used.has(h.from) || used.has(h.to)) };
 }
 
 function Entry({ id, placeholder, action, submit, pattern, max = 30 }: { id: string; placeholder: string; action: string; submit: (v: string) => PromiseLike<boolean | void> | void; pattern?: string; max?: number }) {
@@ -70,6 +66,16 @@ export default function FriendsPanel({ from = '', to = '' }) {
   }, []);
   const [circles, setCircles] = useState<{ id: string; name: string; members: string[] }[]>([]);
   const [circle, setCircle] = useState('');
+  const [snap, setSnap] = useState(true);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => setSnap(load('mc-auto-snap', true)), []);
+  const snapTo = (on: boolean) => { setSnap(on); save('mc-auto-snap', on); };
+  useEffect(() => {
+    if (!confirm) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setConfirm(false); } };
+    addEventListener('keydown', esc, true);
+    return () => removeEventListener('keydown', esc, true);
+  }, [confirm]);
   const me = session?.user.id;
 
   const refresh = useCallback(async () => {
@@ -113,7 +119,9 @@ export default function FriendsPanel({ from = '', to = '' }) {
   const chip = (on: boolean) => `rounded-full border border-current/25 px-3 py-1 ${on ? 'bg-blue-600 text-white' : ''}`;
   const card = 'space-y-2 rounded-xl border border-current/15 p-2';
 
-  if (!shown) return <button className="panel absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
+  useAutoSnap(!!mine && !mine.paused && snap, mine ? progress(mine).path : [], mine?.last_station ?? null, (id) => patch({ last_station: id, updated_at: stamp() }), setMsg);
+
+  if (!shown) return <button className="panel friends-pill absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
     <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
       <header data-drag className="flex items-center gap-2">
@@ -132,10 +140,10 @@ export default function FriendsPanel({ from = '', to = '' }) {
           <div className={card}>
             {mine ? <>
               <b>{mine.paused ? 'Your ride is hidden' : 'You are sharing'}</b>
-              <div className="flex gap-1"><button disabled={busy} className={chip(mine.paused)} onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button><button disabled={busy} className={chip(false)} onClick={() => run(db.from('rides').delete().eq('user_id', me))}>Stop</button></div>
-              <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Pink Line side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t, updated_at: stamp() })}>{t}</button>)}</div>
-              <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v, updated_at: stamp() })} />
-              <NearPicker origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else patch({ last_station: id, updated_at: stamp() }); }} />
+              <label className="flex gap-2"><input type="checkbox" checked={snap} onChange={(e) => snapTo(e.target.checked)} /> Auto-snap GPS</label>
+              <div className="flex flex-wrap gap-1">{['Boarding now', 'Stuck at signal', 'Packed coach', 'Exam mode', 'Low battery', 'Headphones on', 'Gate 2', 'Pink Line side'].map((t) => <button key={t} className={chip(mine.note === t)} onClick={() => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: t })}>{t}</button>)}</div>
+              <Entry id="mc-note" max={79} placeholder="Note or fare split" action="Post" submit={(v) => tooSoon() ? setMsg('Wait a few seconds') : patch({ note: v })} />
+              <NearPicker origin={mine.origin} dest={mine.dest} value={mine.last_station} onPick={(id) => { if (tooSoon()) setMsg('Wait a few seconds'); else { snapTo(false); patch({ last_station: id, updated_at: stamp() }); } }} />
             </> : <>
               <b>Share my ride (off)</b>
               <StationPicker single label="From" stations={live} selected={origin ? [origin] : []} onPick={setOrigin} />
@@ -184,6 +192,17 @@ export default function FriendsPanel({ from = '', to = '' }) {
         <PinsToggle />
       </>}
       </div>
+      {mine && tab === 'Live' && <div className="flex gap-2 border-t border-current/15 pt-2">
+        <button disabled={busy} className="flex-1 rounded-xl bg-blue-600 py-2 font-semibold text-white" onClick={() => patch({ paused: !mine.paused })}>{mine.paused ? 'Resume' : 'Ghost'}</button>
+        <button disabled={busy} className="flex-1 rounded-xl bg-red-600 py-2 font-semibold text-white" onClick={() => setConfirm(true)}>Stop</button>
+      </div>}
+      {confirm && mine && createPortal(<div className="fixed inset-0 z-[1400] flex items-end justify-center bg-black/60 p-3 md:items-center" onClick={() => setConfirm(false)}>
+        <div role="alertdialog" aria-modal="true" aria-label="Stop sharing your ride?" className="panel w-full max-w-sm space-y-3 !rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
+          <b>Stop sharing your ride?</b>
+          <p>{station(mine.origin)} to {station(mine.dest)}, visible to {mine.viewers.map(who).join(', ')}.</p>
+          <div className="flex gap-2"><button autoFocus className="field flex-1" onClick={() => setConfirm(false)}>Keep sharing</button><button className="flex-1 rounded-xl bg-red-600 py-2 text-white" onClick={() => { setConfirm(false); run(db!.from('rides').delete().eq('user_id', me!)); }}>Stop sharing</button></div>
+        </div>
+      </div>, document.body)}
     </aside>
   );
 }

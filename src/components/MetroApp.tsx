@@ -1,4 +1,5 @@
 'use client';
+import { useNearest } from './useNearest';
 import Account from './Account';
 import DragCards from './DragCards';
 import FriendsPanel from './FriendsPanel';
@@ -90,6 +91,12 @@ export default function MetroApp() {
   };
   // Exclusions belong to one trip.
   useEffect(() => { setExcluded([]); }, [query.from, query.to]);
+  // Once per load, and never over a route that came from the link or the person.
+  const suggest = useNearest((s) => setQuery((q) => (q.from || q.to ? q : { ...q, from: s.id })));
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (!p.has('from') && !p.has('to')) suggest.locate();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const resetAll = () => { setTheme(DEFAULT_THEME); changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false, avoidWalks: false })); };
   const avoidance = {
     excluded,

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lines } from '@/data/lines';
 import { db } from '@/lib/social';
 import { load, save } from '@/lib/storage';
 
@@ -22,8 +23,9 @@ export default function Account() {
   const prefer = (next: typeof prefs) => { setPrefs(next); save('mc-share-defaults', next); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget, f = new FormData(form);
     const { error } = await db!.from('profiles').update({ name: String(f.get('name')).trim() || null, handle: String(f.get('handle')) }).eq('id', uid);
+    if (error) form.reset(); // roll the fields back to the saved values
     done(error);
   };
   // Crop to a square and shrink in the browser, so uploads stay tiny.
@@ -33,6 +35,11 @@ export default function Account() {
       const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
       const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
       canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+      await store(canvas);
+    } catch { setMsg('Could not read that image'); }
+  };
+  const store = async (canvas: HTMLCanvasElement) => {
+    try {
       const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.8));
       if (!blob) return setMsg('Could not read that image');
       const path = `${uid}/avatar`;
@@ -65,6 +72,13 @@ export default function Account() {
         </form>
       : <>
         <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
+        <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} avatar`} className="size-7 rounded-full" style={{ background: l.color }} onClick={() => {
+          const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d')!;
+          c.fillStyle = l.color; c.fillRect(0, 0, 256, 256);
+          c.fillStyle = '#fff'; c.font = 'bold 128px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText((me.name || me.handle).slice(0, 1).toUpperCase(), 128, 136);
+          store(canvas);
+        }} />)}</div>
         <form key={me.handle + me.name} onSubmit={submit} className="space-y-2">
           <input name="name" aria-label="Display name" placeholder="Display name" autoComplete="off" maxLength={30} defaultValue={me.name ?? ''} className="field" />
           <input name="handle" aria-label="Handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" defaultValue={me.handle} className="field" />
