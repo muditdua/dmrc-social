@@ -17,7 +17,7 @@ import { edges } from '@/data/edges';
 import { findRoute } from '@/lib/dijkstra';
 
 const db = client;
-type Profile = { id: string; handle: string; name: string | null; avatar_url: string | null };
+type Profile = { id: string; handle: string; name: string | null; avatar_url: string | null; avatar_color?: string | null };
 type Link = { a: string; b: string; status: string };
 type Ride = { user_id: string; origin: string; dest: string; note: string | null; viewers: string[]; paused: boolean; started_at: string; updated_at: string; expires_at: string; last_station: string | null; route_prefs?: Saved | null };
 let lastTap = 0;
@@ -114,6 +114,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return !error;
   };
   const face = (id: string) => people.find((x) => x.id === id)?.avatar_url;
+  const tint = (id: string) => people.find((x) => x.id === id)?.avatar_color;
   const who = (id: string) => { const p = people.find((x) => x.id === id); return p?.name || p?.handle || 'Friend'; };
   const profile = people.find((p) => p.id === me);
   const mine = rides.find((r) => r.user_id === me);
@@ -149,7 +150,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
     return () => removeEventListener('pointerdown', away, true);
   }, [shown]);
 
-  if (!shown) return <button className="panel friends-pill absolute bottom-3 left-1/2 z-[1050] -translate-x-1/2 md:bottom-auto md:left-auto md:right-16 md:top-16 md:translate-x-0 !rounded-full px-4 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
+  if (!shown) return <button className="panel friends-pill absolute right-3 top-16 z-[900] px-3 py-2 text-sm" onClick={() => setShown(true)}>Friends{others.length > 0 && ` · ${others.length}`}</button>;
   return (
     <aside aria-label="Friends and live share" className="panel friends-card fixed inset-x-2 bottom-2 z-[1050] flex h-[70dvh] flex-col gap-2 !rounded-2xl p-3 pt-4 text-sm md:absolute md:inset-x-auto md:bottom-auto md:right-3 md:top-16 md:h-[min(36rem,calc(100dvh-5rem))] md:w-80">
       <header data-drag className="flex items-center gap-2">
@@ -181,7 +182,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
               <fieldset className="space-y-1">
                 <legend>Share with ({viewers.length}/10)</legend>
                 {!friends.length && <p className="opacity-60">Accept a friend first.</p>}
-                <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><Face url={face(id)} name={who(id)} />{who(id)}</button>)}</div>
+                <div className="flex flex-wrap gap-1">{friends.map((id) => <button type="button" key={id} aria-pressed={viewers.includes(id)} className={chip(viewers.includes(id))} onClick={() => setViewers((v) => v.includes(id) ? v.filter((x) => x !== id) : [...v, id].slice(0, 10))}><Face url={face(id)} color={tint(id)} name={who(id)} />{who(id)}</button>)}</div>
                 <div className="flex flex-wrap items-center gap-1">{circles.map((c) => <button type="button" key={c.id} className={chip(circle === c.id)} onClick={() => { setCircle(c.id); setViewers(c.members.filter((m) => friends.includes(m)).slice(0, 10)); }}>{c.name}</button>)}<button type="button" className="underline" onClick={() => setViewers(friends.slice(0, 10))}>All friends</button><button type="button" className="underline" onClick={() => { setViewers([]); setCircle(''); }}>Clear</button></div>
                 <details><summary className="cursor-pointer">Manage circles{pending && ' (Circles migration pending)'}</summary>
                   <div className="space-y-2 pt-2">
@@ -200,7 +201,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
           {!others.length && <p className="opacity-60">No friends are sharing a ride right now.</p>}
           {others.map((r) => { const a = about(r, mine ?? (from && to ? { ...r, origin: from, dest: to, last_station: null, route_prefs: prefs } : undefined)); return (
             <div key={r.user_id} className={card}>
-              <Face url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> {a.cross}</span>}
+              <Face color={tint(r.user_id)} url={face(r.user_id)} name={who(r.user_id)} /><b>{who(r.user_id)}</b>{a.cross && <span className="text-blue-400"> {a.cross}</span>}
               <p>{station(r.origin)} to {station(r.dest)}, ~{a.eta} min left from {station(progress(r).at)}</p>
               {a.change && <p>{a.change}</p>}
               {r.last_station && <p>Last seen near {station(r.last_station)} · {mins(r.updated_at)}m ago{mins(r.updated_at) > 10 && ' (stale)'}</p>}
@@ -211,7 +212,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
           {!links.length && <p className="opacity-60">Add a friend by their handle.</p>}
           {links.map((l) => { const o = l.a === me ? l.b : l.a, pair = { a: l.a, b: l.b }, remove = () => run(db.from('friendships').delete().match(pair)); return (
             <div key={o} className="flex items-center gap-2">
-              <span className="flex-1 truncate"><Face url={face(o)} name={who(o)} />{who(o)}{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
+              <span className="flex-1 truncate"><Face color={tint(o)} url={face(o)} name={who(o)} />{who(o)}{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
               {l.status === 'pending' && l.b === me && <><button className={chip(true)} onClick={() => run(db.from('friendships').update({ status: 'accepted' }).match(pair))}>Accept</button><button className={chip(false)} onClick={remove}>Decline</button></>}
               <details className="relative"><summary className="cursor-pointer list-none px-2">⋯</summary><div className="flex gap-1"><button className={chip(false)} onClick={remove}>Remove</button><button className={chip(false)} onClick={async () => { if (await run(db.from('blocks').insert({ blocked: o }))) remove(); }}>Block</button></div></details>
             </div>); })}

@@ -169,12 +169,12 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
           {directions && <div className="mt-2 flex min-h-0 flex-1 flex-col">{card}</div>}
         </div>
       {desktop && route && collapsed && (
-        <button type="button" className="panel absolute right-3 top-40 z-[900] max-w-[calc(100vw-1.5rem)] truncate !rounded-full px-4 py-2 text-sm" onClick={() => collapse(false)}>
+        <button type="button" className="panel absolute right-3 top-52 z-[900] max-w-[calc(100vw-1.5rem)] truncate !rounded-full px-4 py-2 text-sm" onClick={() => collapse(false)}>
           {allStations.find((s) => s.id === query.from)?.name} → {allStations.find((s) => s.id === query.to)?.name} · {Math.round(route.reduce((n, h) => n + h.edge.timeMinutes, 0))}m · Expand
         </button>
       )}
       {desktop && route && !collapsed && (
-        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex h-[min(36rem,calc(100dvh-11.5rem))] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
+        <aside aria-label="Active route" className="panel route-card absolute right-3 top-52 z-[900] flex h-[min(36rem,calc(100dvh-14.5rem))] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
           {card}
         </aside>
       )}

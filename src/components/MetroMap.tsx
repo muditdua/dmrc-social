@@ -175,18 +175,38 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
     return () => clearTimeout(t);
   }, [angle]);
   const [fit, setFit] = useState(0);
-  // Two-finger twist. Applied on release, and only past 15°, so pinch zoom is left alone.
+  // Two-finger twist rotates live by writing styles once per frame; React only hears the result.
+  const bearing = useRef(angle);
+  bearing.current = angle;
   useEffect(() => {
     const el = spin.current?.parentElement;
     if (!el) return;
-    let start: number | null = null, turn = 0;
+    let start: number | null = null, engaged: number | null = null, base = 0, now = 0, frame = 0;
     const measure = (t: TouchList) => (Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180) / Math.PI;
-    const begin = (e: TouchEvent) => { if (e.touches.length === 2) { start = measure(e.touches); turn = 0; } };
-    const move = (e: TouchEvent) => { if (start !== null && e.touches.length === 2) turn = ((measure(e.touches) - start + 540) % 360) - 180; };
-    const end = () => { if (start === null) return; start = null; const by = Math.round(turn); if (Math.abs(by) > 15) setAngle((a) => a + by); };
+    const wrap = (d: number) => ((d + 540) % 360) - 180;
+    const paint = () => {
+      frame = 0;
+      const node = spin.current;
+      if (!node) return;
+      node.style.transform = `translate(-50%, -50%) rotate(${now}deg)`;
+      node.style.setProperty('--counter', `${-now}deg`);
+    };
+    const begin = (e: TouchEvent) => { if (e.touches.length === 2) { start = measure(e.touches); engaged = null; base = now = bearing.current; } };
+    const move = (e: TouchEvent) => {
+      if (start === null || e.touches.length !== 2) return;
+      const turn = wrap(measure(e.touches) - start);
+      if (engaged === null) {
+        if (Math.abs(turn) < 10) return; // dead zone keeps plain pinches north-up
+        engaged = turn;
+        setAngle(base + 0.01); // grows the map surface once, before it turns
+      }
+      now = base + wrap(turn - engaged);
+      frame ||= requestAnimationFrame(paint);
+    };
+    const end = () => { if (start === null) return; start = null; if (engaged !== null) setAngle(Math.round(now)); };
     const opts = { capture: true, passive: true };
     el.addEventListener('touchstart', begin, opts); el.addEventListener('touchmove', move, opts); el.addEventListener('touchend', end, opts); el.addEventListener('touchcancel', end, opts);
-    return () => { el.removeEventListener('touchstart', begin, true); el.removeEventListener('touchmove', move, true); el.removeEventListener('touchend', end, true); el.removeEventListener('touchcancel', end, true); };
+    return () => { cancelAnimationFrame(frame); el.removeEventListener('touchstart', begin, true); el.removeEventListener('touchmove', move, true); el.removeEventListener('touchend', end, true); el.removeEventListener('touchcancel', end, true); };
   }, []);
   const shown = ((angle % 360) + 360) % 360;
   const frame = useRef<HTMLDivElement>(null);
@@ -234,10 +254,10 @@ function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, 
       <FitNetwork tick={fit} layers={layers} />
     </MapContainer>
     </div>
-    <button className="panel absolute right-3 top-16 z-[900] p-2 max-md:top-20" aria-label="Fit whole network" title="Fit whole network"
+    <button className="panel absolute right-3 top-28 z-[900] p-2 max-md:top-32" aria-label="Fit whole network" title="Fit whole network"
       onClick={() => { setAngle(Math.round(angle / 360) * 360); setFit(fit + 1); }}><Maximize size={18} /></button>
     {shown !== 0 && (
-      <button className="panel absolute right-3 top-28 z-[900] max-md:top-32 p-2.5" aria-label="Reset bearing to north" title="Reset bearing to north" onClick={() => setAngle(Math.round(angle / 360) * 360)}><Compass size={18} style={{ rotate: `${angle}deg` }} /></button>
+      <button className="panel absolute right-3 top-40 z-[900] max-md:top-44 p-2.5" aria-label="Reset bearing to north" title="Reset bearing to north" onClick={() => setAngle(Math.round(angle / 360) * 360)}><Compass size={18} style={{ rotate: `${angle}deg` }} /></button>
     )}
     {layers.basemap && <div className="panel absolute bottom-0 right-0 z-[900] px-1 text-[10px]" dangerouslySetInnerHTML={{ __html: t.attribution }} />}
     </div>

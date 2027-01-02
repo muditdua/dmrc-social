@@ -122,3 +122,4 @@ html, body { overscroll-behavior: none; }
 .map-spin, .label { transition: none; }
 .route-halo { filter: none !important; }
 .map-spin .leaflet-popup-content { rotate: var(--counter); }
+body:has(.layers-sheet[data-open='true'], .settings-box[data-open='true'], [role='dialog'][aria-label='Account']) .friends-pill { display: none; }

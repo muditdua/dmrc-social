@@ -2,13 +2,14 @@
 import { useExclusive } from '@/lib/overlay';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { lines } from '@/data/lines';
+import Cropper from './Cropper';
 import { db } from '@/lib/social';
 import { load, save } from '@/lib/storage';
 
 export default function Account() {
   const [open, setOpen] = useState(false);
   const [uid, setUid] = useState('');
-  const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null } | null>(null);
+  const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null; avatar_color?: string | null } | null>(null);
   const [msg, setMsg] = useState('');
   const [prefs, setPrefs] = useState({ mins: 60, ghost: false });
   const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
@@ -16,17 +17,20 @@ export default function Account() {
   useEffect(() => setMe(load('mc-account', null)), []);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-cropper]') && !box.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     addEventListener('pointerdown', away, true); addEventListener('keydown', esc);
     return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc); };
   }, [open]);
   const [draft, setDraft] = useState<{ blob: Blob; url: string } | null>(null);
   const [dirty, setDirty] = useState(false);
-  useEffect(() => { if (!open) { setDraft(null); setDirty(false); } }, [open]);
+  const [file, setFile] = useState<File | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const [color, setColor] = useState<string | null>(null);
+  useEffect(() => { if (!open) { setDraft(null); setDirty(false); setFile(null); setRemoved(false); setColor(null); } }, [open]);
   const refresh = useCallback(async () => {
     if (db && uid) {
-      const { data, error } = await db.from('profiles').select('handle,name,avatar_url').eq('id', uid).maybeSingle();
+      const { data, error } = await db.from('profiles').select('handle,name,avatar_url,avatar_color').eq('id', uid).maybeSingle();
       if (!error) { setMe(data); save('mc-account', data); }
     }
   }, [uid]);
@@ -46,36 +50,24 @@ export default function Account() {
     const bucket = db!.storage.from('avatars'), path = `${uid}/a-${Date.now()}`;
     const changes: Record<string, string | null> = { name: String(f.get('name')).trim() || null, handle: String(f.get('handle')) };
     let failed: { message: string } | null = null;
+    if (removed) changes.avatar_url = null;
+    if (color) changes.avatar_color = color;
     if (draft) {
       failed = (await bucket.upload(path, draft.blob, { contentType: draft.blob.type })).error;
       changes.avatar_url = bucket.getPublicUrl(path).data.publicUrl;
     }
     if (!failed) failed = (await db!.from('profiles').update(changes).eq('id', uid)).error;
-    if (draft) {
+    if (draft || removed) {
       const old = (await bucket.list(uid)).data?.map((x) => `${uid}/${x.name}`) ?? [];
-      await bucket.remove(failed ? [path] : old.filter((x) => x !== path));
+      const drop = failed ? (draft ? [path] : []) : old.filter((x) => x !== path);
+      if (drop.length) await bucket.remove(drop);
     }
     if (failed) form.reset();
-    setDraft(null); setDirty(false);
+    setDraft(null); setDirty(false); setRemoved(false); setColor(null);
     done(failed);
   };
-  // Crop to a square and shrink in the browser, so uploads stay tiny.
-  const upload = async (file?: File) => {
-    if (!file) return;
-    try {
-      const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
-      const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-      canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-      await store(canvas);
-    } catch { setMsg('Could not read that image'); }
-  };
-  const store = async (canvas: HTMLCanvasElement) => {
-    try {
-      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', 0.8));
-      if (!blob) return setMsg('Could not read that image');
-      setDraft({ blob, url: canvas.toDataURL('image/webp', 0.8) }); setMsg('');
-    } catch { setMsg('Could not read that image'); }
-  };
+  const photo = draft?.url ?? (removed ? null : me?.avatar_url);
+  const tint = color ?? me?.avatar_color;
   const remove = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (new FormData(e.currentTarget).get('confirm') !== me?.handle) return setMsg('Handle does not match');
@@ -86,7 +78,7 @@ export default function Account() {
   };
   const face = me?.avatar_url
     ? <img src={me.avatar_url} alt="" className="size-full rounded-full object-cover" />
-    : <b>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
+    : <b className="flex size-full items-center justify-center rounded-full" style={{ background: me?.avatar_color ?? undefined }}>{(me?.name || me?.handle || '?').slice(0, 1).toUpperCase()}</b>;
   return (<>
     <button ref={trigger} className="panel absolute right-[11rem] top-3 z-[900] flex size-10 items-center justify-center !rounded-full" aria-label="Account" onClick={() => { setMsg(''); setOpen(!open); }}>{face}</button>
     {open && <div ref={box} role="dialog" aria-label="Account" className="panel absolute right-3 top-16 z-[1250] max-h-[calc(100dvh-5rem)] w-72 space-y-3 overflow-y-auto !rounded-2xl p-3 text-sm">
@@ -99,15 +91,11 @@ export default function Account() {
           <button className="field">Save handle</button>
         </form>
       : <>
-        <p className="opacity-60">{draft || dirty ? <b className="text-amber-400">Unsaved changes. Press Save profile.</b> : 'Avatar and profile'}</p>
-        <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{draft ? <img src={draft.url} alt="New avatar preview" className="size-full rounded-full" /> : face}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => upload(e.target.files?.[0])} /></label>
-        <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} avatar`} className="size-7 rounded-full" style={{ background: l.color }} onClick={() => {
-          const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d')!;
-          c.fillStyle = l.color; c.fillRect(0, 0, 256, 256);
-          c.fillStyle = '#fff'; c.font = 'bold 128px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.fillText((me.name || me.handle).slice(0, 1).toUpperCase(), 128, 136);
-          store(canvas);
-        }} />)}</div>
+        <p className="opacity-60">{draft || dirty || removed || color ? <b className="text-amber-400">Unsaved changes. Press Save profile.</b> : 'Avatar and profile'}</p>
+        <label className="flex items-center gap-2"><span className="flex size-12 items-center justify-center rounded-full border border-current/25">{photo ? <img src={photo} alt="" className="size-full rounded-full object-cover" /> : <b className="flex size-full items-center justify-center rounded-full" style={{ background: tint ?? undefined }}>{(me.name || me.handle).slice(0, 1).toUpperCase()}</b>}</span><input type="file" accept="image/*" className="min-w-0" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
+        {photo ? <button type="button" className="underline" onClick={() => { setDraft(null); setRemoved(true); }}>Remove photo</button>
+          : <div className="flex gap-2">{lines.slice(0, 7).map((l) => <button type="button" key={l.id} aria-label={`${l.name} colour`} aria-pressed={tint === l.color} className={`size-7 rounded-full ${tint === l.color ? 'ring-2 ring-white' : ''}`} style={{ background: l.color }} onClick={() => setColor(l.color)} />)}</div>}
+        {file && <Cropper file={file} onCancel={() => setFile(null)} onUse={(blob, url) => { setDraft({ blob, url }); setRemoved(false); setFile(null); }} />}
         <form key={me.handle + me.name} onSubmit={submit} onChange={() => setDirty(true)} className="space-y-2">
           <input name="name" aria-label="Display name" placeholder="Display name" autoComplete="off" maxLength={30} defaultValue={me.name ?? ''} className="field" />
           <input name="handle" aria-label="Handle" autoComplete="off" required pattern="[a-z0-9_]{3,20}" defaultValue={me.handle} className="field" />

@@ -66,3 +66,7 @@ grant select, insert, update, delete on table rides to authenticated;
 grant select, insert on table profiles to authenticated;
 grant update(status) on friendships to authenticated;
 grant update(name,handle,avatar_url) on profiles to authenticated;
+
+-- v2.10: accent colour for the monogram shown when there is no photo
+alter table profiles add column if not exists avatar_color text check(avatar_color ~ '^#[0-9a-fA-F]{6}$');
+grant update(avatar_color) on profiles to authenticated;
