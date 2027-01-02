@@ -9,7 +9,7 @@ import { load, save } from '@/lib/storage';
 export default function Account() {
   const [open, setOpen] = useState(false);
   const [uid, setUid] = useState('');
-  const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null; avatar_color?: string | null } | null>(null);
+  const [me, setMe] = useState<{ handle: string; name: string | null; avatar_url: string | null; avatar_color?: string | null; allow_email_requests?: boolean } | null>(null);
   const [msg, setMsg] = useState('');
   const [prefs, setPrefs] = useState({ mins: 60, ghost: false });
   const box = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
@@ -30,7 +30,7 @@ export default function Account() {
   useEffect(() => { if (!open) { setDraft(null); setDirty(false); setFile(null); setRemoved(false); setColor(null); } }, [open]);
   const refresh = useCallback(async () => {
     if (db && uid) {
-      const { data, error } = await db.from('profiles').select('handle,name,avatar_url,avatar_color').eq('id', uid).maybeSingle();
+      const { data, error } = await db.from('profiles').select('handle,name,avatar_url,avatar_color,allow_email_requests').eq('id', uid).maybeSingle();
       if (!error) { setMe(data); save('mc-account', data); }
     }
   }, [uid]);
@@ -103,6 +103,11 @@ export default function Account() {
         </form>
         <select aria-label="Default ride duration" className="field" value={prefs.mins} onChange={(e) => prefer({ ...prefs, mins: +e.target.value })}>{[30, 60, 120, 240].map((m) => <option key={m} value={m}>Default ride: {m} minutes</option>)}</select>
         <label className="flex gap-2"><input type="checkbox" checked={prefs.ghost} onChange={(e) => prefer({ ...prefs, ghost: e.target.checked })} /> Start rides in Ghost mode</label>
+        <button type="button" className="field" aria-pressed={!!me.allow_email_requests} onClick={async () => {
+          const next = !me.allow_email_requests;
+          setMe({ ...me, allow_email_requests: next });
+          done((await db!.from('profiles').update({ allow_email_requests: next }).eq('id', uid)).error, 'Email setting saved');
+        }}>Requests by my email: {me.allow_email_requests ? 'On' : 'Off'}</button>
         <button className="field" onClick={() => db!.auth.signOut()}>Sign out</button>
         <form onSubmit={remove} className="space-y-2"><p>Delete account: type your handle. This cannot be undone.</p><input name="confirm" aria-label="Confirm handle" autoComplete="off" required className="field" /><button className="field text-red-400">Delete account</button></form>
       </>}

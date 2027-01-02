@@ -3,6 +3,7 @@ import { useExclusive } from '@/lib/overlay';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { db as client } from '@/lib/social';
+import FriendRequests from './FriendRequests';
 import Face from './Face';
 import NearPicker from './NearPicker';
 import PinsToggle from './PinsToggle';
@@ -62,6 +63,7 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
   const [online, setOnline] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(location.search).has('friends')) setShown(true);
+    if (sessionStorage.getItem('mc-invite')) setTab('Friends');
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setShown(false); };
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
@@ -208,11 +210,11 @@ export default function FriendsPanel({ from = '', to = '', prefs }: { from?: str
               <p className="opacity-60">{r.note} · ends in {Math.max(0, -mins(r.expires_at))}m</p>
             </div>); })}
         </> : <>
-          <Entry id="mc-friend" placeholder="Friend’s handle" action="Add" submit={async (h) => { const p = people.find((x) => x.handle === h); if (!p) { setMsg('No such handle'); return false; } return run(db.from('friendships').insert({ b: p.id })); }} />
+          <FriendRequests me={me} onChange={refresh} />
           {!links.length && <p className="opacity-60">Add a friend by their handle.</p>}
           {links.map((l) => { const o = l.a === me ? l.b : l.a, pair = { a: l.a, b: l.b }, remove = () => run(db.from('friendships').delete().match(pair)); return (
             <div key={o} className="flex items-center gap-2">
-              <span className="flex-1 truncate"><Face color={tint(o)} url={face(o)} name={who(o)} />{who(o)}{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
+              <span className="flex-1 truncate"><Face color={tint(o)} url={face(o)} name={who(o)} />{who(o)} <span className="opacity-50">@{people.find((x) => x.id === o)?.handle} · {o.slice(-4)}</span>{l.status === 'pending' && (l.a === me ? ' (sent)' : ' (request)')}</span>
               {l.status === 'pending' && l.b === me && <><button className={chip(true)} onClick={() => run(db.from('friendships').update({ status: 'accepted' }).match(pair))}>Accept</button><button className={chip(false)} onClick={remove}>Decline</button></>}
               <details className="relative"><summary className="cursor-pointer list-none px-2">⋯</summary><div className="flex gap-1"><button className={chip(false)} onClick={remove}>Remove</button><button className={chip(false)} onClick={async () => { if (await run(db.from('blocks').insert({ blocked: o }))) remove(); }}>Block</button></div></details>
             </div>); })}
